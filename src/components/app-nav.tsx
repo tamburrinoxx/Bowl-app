@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { createClient } from "@/lib/supabase/client";
 import ThemeToggle from "./theme-toggle";
+import { modeOf, type AccountMode } from "@/lib/accountMode";
 
 const SECTIONS = [
   { group: "Host", links: [
@@ -65,6 +66,7 @@ export default function AppNav() {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const [isHost, setIsHost] = useState(false);
+  const [accountMode, setAccountMode] = useState<AccountMode>("bowler");
   const [stage, setStage] = useState<Stage | null>(null);
 
   useEffect(() => {
@@ -78,7 +80,10 @@ export default function AppNav() {
         .select("role")
         .eq("id", auth.user.id)
         .single();
-      if (!off) setIsHost(data?.role === "host");
+      if (!off) {
+        setIsHost(data?.role === "host");
+        setAccountMode(modeOf(data?.role, auth.user.user_metadata));
+      }
     })();
     return () => { off = true; };
   }, []);
@@ -106,7 +111,15 @@ export default function AppNav() {
     return () => { off = true; };
   }, [tid, pathname]);
   const steps = tid ? bowlerSteps(tid, stage) : [];
-  const BASE = isHost ? SECTIONS : SECTIONS.filter((x) => x.group === "Bowler");
+  // Tournament-director-only accounts keep just the public list and their
+  // profile from the bowler menu; bowler and "both" accounts get all of it.
+  const BOWLER_KEEP = ["/t", "/profile"];
+  const sections = accountMode === "director"
+    ? SECTIONS.map((x) =>
+        x.group === "Bowler" ? { ...x, links: x.links.filter((l) => BOWLER_KEEP.includes(l.href)) } : x,
+      )
+    : SECTIONS;
+  const BASE = isHost ? sections : sections.filter((x) => x.group === "Bowler");
   const VISIBLE = tid
     ? [
         {

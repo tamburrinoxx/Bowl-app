@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { Profile, PatternAverage, OilPattern, Session, SessionGame, BowlerNote } from "@/types";
 import { aggregateStats, scoreGame } from "@/lib/bowling";
 import { analysePinLogs } from "@/lib/leaves";
+import AccountPanel from "@/components/account-panel";
 
 type SessionWithGames = Session & { session_games: SessionGame[]; league_id?: string | null; imported?: boolean };
 
@@ -449,6 +450,8 @@ export default function ProfilePage() {
             Sign out
           </button>
         </div>
+
+        <AccountPanel className="lg:col-start-1 lg:col-span-1 mb-4 sm:mb-6" />
 
         <div className="lg:col-start-1 lg:col-span-1">
           <ResumeSession />

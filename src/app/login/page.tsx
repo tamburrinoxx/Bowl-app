@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Logo } from "@/components/logo";
+import AccountModePicker from "@/components/account-mode-picker";
+import { homeFor, modeOf, roleFor, type AccountMode } from "@/lib/accountMode";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -16,8 +18,15 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Bowler, tournament director, or both: chosen when creating an account.
+  const [accountMode, setAccountMode] = useState<AccountMode | null>(null);
 
-  async function ensureProfile(userId: string, name: string, userEmail: string) {
+  // Invite links (?join=1) open straight to "Create account".
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("join")) setMode("signup");
+  }, []);
+
+  async function ensureProfile(userId: string, name: string, userEmail: string, chosen?: AccountMode | null) {
     const { data: existing } = await supabase
       .from("profiles")
       .select("id")
@@ -29,19 +38,19 @@ export default function LoginPage() {
         id: userId,
         full_name: name || userEmail,
         email: userEmail,
-        role: "bowler",
+        role: roleFor(chosen ?? "bowler"),
       });
     }
   }
 
-  async function landingFor(userId?: string) {
+  async function landingFor(userId?: string, meta?: unknown) {
     if (!userId) return "/profile";
     const { data } = await supabase
       .from("profiles")
       .select("role")
       .eq("id", userId)
       .maybeSingle();
-    return "/profile";
+    return homeFor(modeOf(data?.role, meta));
   }
 
   async function handleSignUp(e: React.FormEvent) {
@@ -50,9 +59,17 @@ export default function LoginPage() {
     setError(null);
     setMessage(null);
 
+    if (!accountMode) {
+      setError("Pick what you'll use Pinfall for: Bowler, Tournament director, or Both.");
+      setBusy(false);
+      return;
+    }
+
+    // Saved with the account, so it's still known if they confirm by email first.
     const { data, error: signUpError } = await supabase.auth.signUp({
       email,
       password,
+      options: { data: { account_mode: accountMode, full_name: fullName } },
     });
 
     if (signUpError) {
@@ -62,9 +79,9 @@ export default function LoginPage() {
     }
 
     if (data.session && data.user) {
-      await ensureProfile(data.user.id, fullName, email);
+      await ensureProfile(data.user.id, fullName, email, accountMode);
       setBusy(false);
-      router.push(await landingFor(data.user?.id));
+      router.push(homeFor(accountMode));
       return;
     }
 
@@ -103,12 +120,17 @@ export default function LoginPage() {
       return;
     }
 
+    const meta = data.user?.user_metadata;
     if (data.user) {
-      await ensureProfile(data.user.id, fullName, email);
+      // First sign-in after confirming email: create the profile with the
+      // account type they picked at sign-up.
+      const picked = (meta as { account_mode?: AccountMode } | undefined)?.account_mode ?? null;
+      const name = (meta as { full_name?: string } | undefined)?.full_name || fullName;
+      await ensureProfile(data.user.id, name, email, picked);
     }
 
     setBusy(false);
-    router.push(await landingFor(data.user?.id));
+    router.push(await landingFor(data.user?.id, meta));
   }
 
   return (
@@ -193,9 +215,19 @@ export default function LoginPage() {
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Maxx Reider"
+                placeholder="Jordan Smith"
                 className={inputClass}
               />
+            </div>
+          )}
+
+          {mode === "signup" && (
+            <div>
+              <p className="text-xs font-medium text-ink-soft mb-1.5 ml-1">
+                What will you use Pinfall for?
+              </p>
+              <AccountModePicker value={accountMode} onChange={setAccountMode} />
+              <p className="text-ink-soft mt-1.5 ml-1 text-[11px]">You can change this later on your profile.</p>
             </div>
           )}
 
@@ -209,7 +241,7 @@ export default function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@clubhouseno3.com"
+              placeholder="you@example.com"
               className={inputClass}
             />
           </div>

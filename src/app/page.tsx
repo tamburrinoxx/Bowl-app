@@ -2,6 +2,7 @@ import { Logo } from "@/components/logo";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { homeFor, modeOf } from "@/lib/accountMode";
 
 export default async function Home() {
   const supabase = await createClient();
@@ -12,7 +13,7 @@ export default async function Home() {
       .select("role")
       .eq("id", auth.user.id)
       .single();
-    redirect("/profile");
+    redirect(homeFor(modeOf(data?.role, auth.user.user_metadata)));
   }
 
   return (
