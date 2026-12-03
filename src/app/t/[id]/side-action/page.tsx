@@ -1,9 +1,15 @@
 import SideActionForm from "./side-action-form";
 import TournamentInfo from "@/components/tournament-info";
+import { tournamentMetadata } from "@/lib/tournamentMeta";
 
 export const revalidate = 0;
 
 /** Public page bowlers reach from the side action QR code. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return tournamentMetadata(id, "side-action");
+}
+
 export default async function SideActionPage({
   params,
 }: {

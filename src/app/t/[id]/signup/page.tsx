@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import SignupForm from "./signup-form";
 import FlyerView from "@/components/flyer-view";
 import TournamentInfo from "@/components/tournament-info";
+import { tournamentMetadata } from "@/lib/tournamentMeta";
 
 export const revalidate = 0;
 
@@ -13,6 +14,11 @@ type Opening = {
   cap: number;
   taken: number;
 };
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return tournamentMetadata(id, "signup");
+}
 
 export default async function TeamSignupPage({
   params,

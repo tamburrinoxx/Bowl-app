@@ -17,7 +17,7 @@ const oswald = Oswald({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://bowl-app-omega.vercel.app"),
+  metadataBase: new URL("https://pinfallbowling.com"),
   title: "Pinfall — Tournament Hosting & Handicaps",
   openGraph: {
     title: "Pinfall",

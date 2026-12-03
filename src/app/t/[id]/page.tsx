@@ -8,6 +8,12 @@ import TournamentInfo from "@/components/tournament-info";
 import SideResultsPanel from "@/app/host/tournaments/[id]/side-results-panel";
 import { NavBar } from "@/components/nav-bar";
 import { formatMoney } from "@/lib/payouts";
+import { tournamentMetadata } from "@/lib/tournamentMeta";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return tournamentMetadata(id, "live");
+}
 
 export default async function PublicTournamentPage({
   params,

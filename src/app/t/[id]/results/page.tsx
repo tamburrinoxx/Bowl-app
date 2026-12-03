@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import TournamentInfo from "@/components/tournament-info";
 import PotRecap from "@/app/host/tournaments/[id]/pot-recap";
+import { tournamentMetadata } from "@/lib/tournamentMeta";
 
 export const revalidate = 0;
 
@@ -18,6 +19,11 @@ type Row = {
 const money = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 
 /** Step 5 for bowlers: final standings with prize money, then side action winners. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return tournamentMetadata(id, "results");
+}
+
 export default async function ResultsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await createClient();
