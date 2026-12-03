@@ -250,9 +250,9 @@ export default function CareerView() {
           <p className="text-accent text-sm font-semibold">
             {onlyLeagueName || "League"} only
           </p>
-          <a href="/profile/career" className="text-ink-soft text-xs underline">
+          <Link href="/profile/career" className="text-ink-soft text-xs underline">
             Show everything
-          </a>
+          </Link>
         </div>
       )}
       <div className="glass-panel">

@@ -1,5 +1,15 @@
 #!/bin/sh
 export PATH="$PWD/node_modules/.bin:$PATH"
+# Lint errors fail the build on Vercel, so stop here if there are any
+# (warnings are fine).
+echo "Checking for lint errors..."
+if ! eslint src --quiet > /tmp/pinfall-lint.log 2>&1; then
+  echo ""
+  echo "LINT ERRORS — push cancelled (Vercel would fail the deploy):"
+  echo ""
+  tail -25 /tmp/pinfall-lint.log
+  exit 1
+fi
 echo "Running build before push..."
 # Build into a separate folder so a running local dev server (.next) isn't broken.
 if ! NEXT_DIST_DIR=.next-prepush npm run build > /tmp/pinfall-build.log 2>&1; then

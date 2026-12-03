@@ -100,7 +100,7 @@ export default async function ResultsPage({ params }: { params: Promise<{ id: st
 
       <section className="glass-panel">
         <h2 className="font-display mb-3 text-2xl">Side action winners</h2>
-        <PotRecap tournamentId={id} gamesPerSquad={t.games_per_squad ?? 3} bakerGames={t.baker_games ?? 0} />
+        <PotRecap tournamentId={id} gamesPerSquad={t.games_per_squad ?? 3} bakerGames={t.baker_games ?? 0} publicView />
       </section>
     </main>
   );

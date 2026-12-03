@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
+import Link from "next/link";
 
 type Opening = {
   squad_id: string;
@@ -139,9 +140,9 @@ export default function SignupForm({
             A free Pinfall account tracks your games, averages and milestones
             across every tournament and league you bowl.
           </p>
-          <a href="/login" className="mt-3 inline-block rounded-lg bg-accent px-4 py-2 text-sm font-bold text-black">
+          <Link href="/login?join=1" className="mt-3 inline-block rounded-lg bg-accent px-4 py-2 text-sm font-bold text-black">
             Create an account
-          </a>
+          </Link>
         </div>
       </div>
     );

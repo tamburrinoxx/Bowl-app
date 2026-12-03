@@ -18,10 +18,13 @@ export default function PotRecap({
   tournamentId,
   gamesPerSquad,
   bakerGames,
+  publicView = false,
 }: {
   tournamentId: string;
   gamesPerSquad: number;
   bakerGames: number;
+  /** Bowlers' view: eliminators count only once their final results are published. */
+  publicView?: boolean;
 }) {
   const supabase = createClient();
   const [wins, setWins] = useState<PotWin[]>([]);
@@ -31,7 +34,7 @@ export default function PotRecap({
   const load = useCallback(async () => {
     const { data: potData } = await supabase
       .from("side_pots")
-      .select("id, name, pot_type, buy_in, scoring, payout_ratio, bracket_size, participant, places_paid, leftover_to")
+      .select("id, name, pot_type, buy_in, scoring, payout_ratio, bracket_size, participant, places_paid, leftover_to, published_game")
       .eq("tournament_id", tournamentId)
       .order("sort_order");
 
@@ -127,6 +130,8 @@ export default function PotRecap({
         potWins = highGameWins(buyers, scores, fee, games, hc, pot.leftover_to === "kept" ? "kept" : "early_games");
       } else if (pot.pot_type === "high_series") {
         potWins = highSeriesWins(buyers, scores, fee, pot.payout_ratio, hc);
+      } else if (pot.pot_type === "eliminator" && publicView && Number(pot.published_game ?? 0) < games) {
+        potWins = [];
       } else if (pot.pot_type === "eliminator") {
         // Paid from the cuts actually made, to the number of places chosen for this pot.
         const cuts = new Map(
@@ -220,6 +225,7 @@ interface PotRow {
   participant: string | null;
   places_paid: number | null;
   leftover_to: string | null;
+  published_game: number | null;
 }
 
 interface BuyRow {

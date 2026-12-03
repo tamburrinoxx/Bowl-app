@@ -6,7 +6,7 @@ import { formatMoney } from "@/lib/payouts";
 import { ELIMINATOR_RATIO, eliminatorPlaces, eliminatorShares } from "@/lib/sidePots";
 import { squadPill } from "@/lib/squadColors";
 
-type Pot = { id: string; name: string; buy_in: number; scoring: string; participant: string | null; payout_ratio: number | null };
+type Pot = { id: string; name: string; buy_in: number; scoring: string; participant: string | null; payout_ratio: number | null; published_game: number | null };
 type Row = {
   entryId: string;
   name: string;
@@ -45,7 +45,7 @@ export default function EliminatorPanel({
   const load = useCallback(async () => {
     const { data: potData } = await supabase
       .from("side_pots")
-      .select("id, name, buy_in, scoring, participant, payout_ratio")
+      .select("id, name, buy_in, scoring, participant, payout_ratio, published_game")
       .eq("tournament_id", tournamentId)
       .eq("pot_type", "eliminator")
       .order("sort_order");
@@ -177,6 +177,21 @@ export default function EliminatorPanel({
     setPots((list) => list.map((x) => (x.id === pot.id ? { ...x, payout_ratio: n } : x)));
   }
 
+  // What bowlers can see: results through this game (0 = nothing yet).
+  const published = Math.max(0, Number(pot?.published_game ?? 0));
+  const finalDone = lastCut >= gameCount - 1 && alive.length > 0 && alive.every((r) => r.scores[gameCount] != null);
+  const publishTarget = finalDone ? gameCount : lastCut;
+  async function savePublished(n: number) {
+    if (!pot) return;
+    setBusy(true);
+    const { error } = await supabase.from("side_pots").update({ published_game: n }).eq("id", pot.id);
+    setBusy(false);
+    if (error) { setMsg(error.message); return; }
+    setPot({ ...pot, published_game: n });
+    setPots((list) => list.map((x) => (x.id === pot.id ? { ...x, published_game: n } : x)));
+    setMsg(n >= gameCount ? "Final results are showing to bowlers." : n ? `Bowlers now see results through game ${n}.` : "Hidden from bowlers.");
+  }
+
   async function runCut() {
     if (!pot) return;
     const ranked = [...alive].sort((a, b) => {
@@ -222,7 +237,8 @@ export default function EliminatorPanel({
       .from("eliminator_cuts").delete().eq("side_pot_id", pot.id).eq("cut_after_game", last);
     setBusy(false);
     if (error) { setMsg(error.message); return; }
-    setMsg(`Undid the game ${last} cut.`);
+    if (published >= last) await savePublished(last - 1);
+    setMsg(`Undid the game ${last} cut.${published >= last ? " Bowlers no longer see it." : ""}`);
     load();
   }
 
@@ -250,6 +266,27 @@ export default function EliminatorPanel({
     return y.total - x.total;
   });
   const prizeOf = new Map(finishing.slice(0, shares.length).map((r, i) => [r.entryId, shares[i]]));
+
+  // Bowlers see the pot as of the last published game: later cuts and scores
+  // stay hidden, and prize money only shows once the final game is published.
+  const pubCols = Array.from({ length: Math.min(published, gameCount) }, (_, i) => i + 1);
+  const viewRows: Row[] = rows.map((r) => {
+    const cutAfter = r.cutAfter !== null && r.cutAfter <= published ? r.cutAfter : null;
+    const upTo = cutAfter ?? published;
+    const scores: Record<number, number> = {};
+    for (const [n, v] of Object.entries(r.scores)) if (Number(n) <= published) scores[Number(n)] = v;
+    const total = Object.entries(scores).filter(([n]) => Number(n) <= upTo).reduce((t, [, v]) => t + v, 0);
+    return { ...r, cutAfter, scores, total };
+  });
+  const viewFinishing = [...viewRows].sort((x, y) => {
+    if ((x.cutAfter === null) !== (y.cutAfter === null)) return x.cutAfter === null ? -1 : 1;
+    if (x.cutAfter !== y.cutAfter) return (y.cutAfter ?? 0) - (x.cutAfter ?? 0);
+    return y.total - x.total;
+  });
+  const showPrizes = !readOnly || published >= gameCount;
+  const shownRows = readOnly ? viewFinishing : sortedRows;
+  const shownCols = readOnly ? pubCols : cols;
+  const shownAlive = readOnly ? viewRows.filter((r) => r.cutAfter === null).length : alive.length;
 
   return (
     <div>
@@ -297,9 +334,11 @@ export default function EliminatorPanel({
       )}
       <div className="mb-3 flex flex-wrap items-end gap-3">
         <span className="text-ink-soft text-sm">
-          {alive.length} alive of {buyerCount} · fund {formatMoney(fund)}
+          {shownAlive} alive of {buyerCount} · fund {formatMoney(fund)}
           {readOnly
-            ? ` · pays ${placeCount} ${placeCount === 1 ? "place" : "places"} (1 in ${ratio})`
+            ? ` · pays ${placeCount} ${placeCount === 1 ? "place" : "places"} (1 in ${ratio})${
+                published >= gameCount ? " · final" : published ? ` · after game ${published}` : ""
+              }`
             : ` · cutting ${perGameCut} per game`}
         </span>
         {!readOnly && (<>
@@ -340,26 +379,58 @@ export default function EliminatorPanel({
           className="rounded border border-white/20 px-3 py-2 text-sm text-white/70">
           Undo last cut
         </button>
+        <span className="ml-auto flex items-center gap-2 rounded-xl bg-black/25 px-3 py-1.5 text-xs">
+          <span className="text-ink-soft">
+            Bowlers see:{" "}
+            <b className="text-ink">
+              {published >= gameCount ? "final results" : published ? `through game ${published}` : "nothing yet"}
+            </b>
+          </span>
+          <button
+            onClick={() => savePublished(publishTarget)}
+            disabled={busy || publishTarget <= published}
+            className="rounded-full bg-[var(--flame)] px-3 py-1 text-xs font-bold text-[var(--on-flame)] disabled:opacity-40"
+            title="Publish the latest cut (or the final results) to the bowlers' pages"
+          >
+            {publishTarget <= published
+              ? "Bowlers are up to date"
+              : publishTarget >= gameCount && finalDone
+                ? "Show bowlers final results →"
+                : `Show bowlers game ${publishTarget} →`}
+          </button>
+          {published > 0 && (
+            <button onClick={() => savePublished(0)} disabled={busy} className="text-ink-soft underline">
+              Hide
+            </button>
+          )}
+        </span>
         </>)}
       </div>
 
+      {readOnly && published === 0 && (
+        <p className="text-ink-soft rounded-xl bg-white/5 p-4 text-sm">
+          {buyerCount} {potIsTeam ? "teams" : "bowlers"} in. Results show here after the first cut.
+        </p>
+      )}
+
+      {!(readOnly && published === 0) && (<>
       <div className="text-ink-soft mb-1 flex items-center gap-2 px-3 text-[10px] uppercase">
         <span className="w-6" />
         <span className="min-w-0 flex-1">{potIsTeam ? "Team" : "Bowler"}</span>
-        {cols.map((n) => (
+        {shownCols.map((n) => (
           <button key={n} onClick={() => setSortGame(n)}
             className={`w-11 text-center ${activeGame === n ? "text-accent" : ""}`}>
             G{n}
           </button>
         ))}
         <span className="w-14 text-right">Total</span>
-        <span className="w-16 text-right">Prize</span>
+        {showPrizes && <span className="w-16 text-right">Prize</span>}
       </div>
 
       <div className="space-y-1">
         {/* Host: sorted by the game being cut. Bowlers: finishing order, so the
             place numbers line up with the prize money. */}
-        {(readOnly ? finishing : sortedRows).map((r, i) => {
+        {shownRows.map((r, i) => {
           const out = r.cutAfter !== null;
           const paid = prizeOf.get(r.entryId) ?? 0;
           return (
@@ -369,7 +440,7 @@ export default function EliminatorPanel({
               <span className={`min-w-0 flex-1 truncate text-sm ${out ? "text-ink-soft/50" : "text-ink"}`}>
                 {r.name}
               </span>
-              {cols.map((n) => (
+              {shownCols.map((n) => (
                 <span key={n}
                   className={`font-score w-11 text-center text-[13px] ${(() => {
                     const usedGame = n <= lastCut;
@@ -384,13 +455,18 @@ export default function EliminatorPanel({
               <span className={`font-score w-14 text-right ${out ? "text-ink-soft/50" : "text-accent"}`}>
                 {r.total}
               </span>
-              <span className={`font-score w-16 text-right text-sm ${out ? "text-ink-soft/50" : "text-money"}`}>
-                {out ? "elim" : paid > 0 ? formatMoney(paid) : ""}
-              </span>
+              {showPrizes ? (
+                <span className={`font-score w-16 text-right text-sm ${out ? "text-ink-soft/50" : "text-money"}`}>
+                  {out ? "elim" : paid > 0 ? formatMoney(paid) : ""}
+                </span>
+              ) : (
+                out && <span className="text-ink-soft/50 w-16 text-right text-sm">elim</span>
+              )}
             </div>
           );
         })}
       </div>
+      </>)}
       {msg && <p className="text-ink-soft mt-2 text-sm">{msg}</p>}
     </div>
   );
