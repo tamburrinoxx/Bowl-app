@@ -112,13 +112,7 @@ export default async function PublicTournamentPage({
           </Link>
         </div>
 
-        <BowlerPanel
-          tournamentId={tournament.id}
-          tournamentStatus={tournament.status}
-          gamesPerSquad={tournament.games_per_squad}
-          handicapBase={tournament.handicap_base}
-          handicapPercent={tournament.handicap_percent}
-        />
+        <BowlerPanel tournamentId={tournament.id} gamesPerSquad={tournament.games_per_squad} />
 
         <section className="glass-panel">
           <h2 className="font-display text-xl text-ink mb-4">Standings</h2>

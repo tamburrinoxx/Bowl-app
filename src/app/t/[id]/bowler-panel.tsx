@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
 interface MyGame {
@@ -13,16 +12,10 @@ interface MyGame {
 
 export default function BowlerPanel({
   tournamentId,
-  tournamentStatus,
   gamesPerSquad,
-  handicapBase,
-  handicapPercent,
 }: {
   tournamentId: string;
-  tournamentStatus: string;
   gamesPerSquad: number;
-  handicapBase: number;
-  handicapPercent: number;
 }) {
   const supabase = createClient();
   const router = useRouter();
@@ -30,9 +23,7 @@ export default function BowlerPanel({
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
   const [entryId, setEntryId] = useState<string | null>(null);
-  const [entryName, setEntryName] = useState("");
   const [myGames, setMyGames] = useState<MyGame[]>([]);
-  const [average, setAverage] = useState("");
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -52,14 +43,6 @@ export default function BowlerPanel({
         return;
       }
       setUserId(user.id);
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("full_name")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (!cancelled && profile?.full_name) setEntryName(profile.full_name);
 
       const { data: tEntries } = await supabase
         .from("entries")
@@ -105,53 +88,6 @@ export default function BowlerPanel({
     };
   }, [supabase, tournamentId]);
 
-  const avgNum = average.trim() === "" ? null : Number(average);
-  const computedHandicap =
-    avgNum === null || Number.isNaN(avgNum)
-      ? 0
-      : Math.max(0, Math.floor((handicapBase - avgNum) * handicapPercent));
-
-  async function join() {
-    if (!entryName.trim()) return;
-    setBusy(true);
-    setMessage(null);
-
-    const { data: entry, error: eErr } = await supabase
-      .from("entries")
-      .insert({
-        tournament_id: tournamentId,
-        entry_name: entryName.trim(),
-        entry_type: "single",
-        locked_average: avgNum,
-        locked_handicap: computedHandicap,
-      })
-      .select()
-      .single();
-
-    if (eErr || !entry) {
-      setBusy(false);
-      setMessage(eErr?.message ?? "Could not sign up.");
-      return;
-    }
-
-    const { error: lErr } = await supabase.from("entry_bowlers").insert({
-      entry_id: entry.id,
-      bowler_id: userId,
-      position: 1,
-    });
-
-    setBusy(false);
-
-    if (lErr) {
-      setMessage(`Entry created but linking failed: ${lErr.message}`);
-      return;
-    }
-
-    setEntryId(entry.id);
-    setMessage("You're in. Post your scores as you bowl.");
-    router.refresh();
-  }
-
   async function saveAll() {
     setBusy(true);
     setMessage(null);
@@ -194,90 +130,10 @@ export default function BowlerPanel({
     router.refresh();
   }
 
-  if (loading) {
-    return (
-      <div className="glass-panel mb-6">
-        <p className="text-ink-soft text-sm">Checking your entry…</p>
-      </div>
-    );
-  }
-
-  if (!userId) {
-    return (
-      <div className="glass-panel mb-6 flex items-center justify-between gap-4">
-        <p className="text-ink-soft text-sm">
-          Bowling in this? Sign in to enter and post your scores.
-        </p>
-        <Link
-          href="/login"
-          className="pill-button bg-flame text-on-flame shrink-0 px-5 py-2.5 text-sm hover:brightness-110"
-        >
-          Sign in
-        </Link>
-      </div>
-    );
-  }
-
-  const isOpen =
-    tournamentStatus === "open" || tournamentStatus === "in_progress";
-
-  if (!entryId) {
-    if (!isOpen) {
-      return (
-        <div className="glass-panel mb-6">
-          <p className="text-ink-soft text-sm">
-            Signups aren&apos;t open yet — the host still has this one in{" "}
-            {tournamentStatus.replace("_", " ")}.
-          </p>
-        </div>
-      );
-    }
-
-    return (
-      <div className="glass-panel mb-6">
-        <h2 className="font-display text-ink mb-4 text-xl">Join this tournament</h2>
-        <div className="flex flex-wrap items-end gap-4">
-          <label className="block">
-            <span className="text-ink-soft mb-1.5 block text-xs font-medium">
-              Your name
-            </span>
-            <input
-              value={entryName}
-              onChange={(e) => setEntryName(e.target.value)}
-              className="glass-input px-4 py-2.5 text-ink"
-            />
-          </label>
-          <label className="block">
-            <span className="text-ink-soft mb-1.5 block text-xs font-medium">
-              Your average
-            </span>
-            <input
-              type="number"
-              min={0}
-              max={300}
-              value={average}
-              onChange={(e) => setAverage(e.target.value)}
-              className="glass-input font-score w-24 px-4 py-2.5 text-ink"
-            />
-          </label>
-          <button
-            type="button"
-            onClick={join}
-            disabled={busy || !entryName.trim()}
-            className="pill-button bg-flame text-on-flame px-6 py-2.5 hover:brightness-110 disabled:opacity-50"
-          >
-            {busy ? "Joining…" : "Join"}
-          </button>
-        </div>
-        <p className="text-ink-soft mt-3 text-xs">
-          {avgNum === null
-            ? `Handicap is ${handicapBase} base at ${Math.round(handicapPercent * 100)}% — enter your average and it locks in.`
-            : `Your handicap: ${computedHandicap} per game. It locks now and won't move during the event.`}
-          {message ? ` · ${message}` : ""}
-        </p>
-      </div>
-    );
-  }
+  // Bowlers can't add themselves here: entries come through the team signup
+  // form or the host. Only a bowler already on the roster (and signed in)
+  // sees this panel.
+  if (loading || !userId || !entryId) return null;
 
   const scratchTotal = Object.values(drafts).reduce(
     (sum, v) => sum + (v === "" || Number.isNaN(Number(v)) ? 0 : Number(v)),
