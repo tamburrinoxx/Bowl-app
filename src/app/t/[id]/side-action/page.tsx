@@ -1,4 +1,5 @@
 import SideActionForm from "./side-action-form";
+import TournamentInfo from "@/components/tournament-info";
 
 export const revalidate = 0;
 
@@ -11,6 +12,7 @@ export default async function SideActionPage({
   const { id } = await params;
   return (
     <main className="mx-auto min-h-screen w-full max-w-lg px-4 pb-28 pt-6">
+      <TournamentInfo tournamentId={id} collapsed />
       <SideActionForm tournamentId={id} />
     </main>
   );

@@ -33,6 +33,28 @@ const HOST_QUICK = [
   { label: "All pages", href: "/admin" },
 ];
 
+type Stage = { status: string; sideOpen: boolean };
+type NavLink = { label: string; href: string; locked?: string };
+
+/**
+ * A tournament's bowler pages, in order. Each step appears once the tournament
+ * reaches it: sign-up always; check-in & side action when the host opens QR
+ * sign-up or bowling starts; live and brackets once it's in progress; results
+ * once it's completed.
+ */
+function bowlerSteps(tid: string, st: Stage | null): NavLink[] {
+  const status = st?.status ?? "open";
+  const started = status === "in_progress" || status === "completed";
+  const steps: (NavLink & { on: boolean })[] = [
+    { label: "1 · Info & Sign up", href: `/t/${tid}/signup`, on: true },
+    { label: "2 · Check-in & Side action", href: `/t/${tid}/side-action`, on: started || !!st?.sideOpen, locked: "opens at check-in" },
+    { label: "3 · Live scores & Standings", href: `/t/${tid}`, on: started, locked: "opens when bowling starts" },
+    { label: "4 · Brackets & Eliminators", href: `/t/${tid}/brackets`, on: started, locked: "opens when bowling starts" },
+    { label: "5 · Results & Payouts", href: `/t/${tid}/results`, on: status === "completed", locked: "opens when it's over" },
+  ];
+  return steps.map(({ on, ...l }) => (on ? { label: l.label, href: l.href } : l));
+}
+
 const BOWLER_QUICK = [
   { label: "Tournaments", href: "/t" },
   { label: "Bowl", href: "/profile" },
@@ -43,6 +65,7 @@ export default function AppNav() {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const [isHost, setIsHost] = useState(false);
+  const [stage, setStage] = useState<Stage | null>(null);
 
   useEffect(() => {
     const supabase = createClient();
@@ -66,6 +89,23 @@ export default function AppNav() {
     : BOWLER_QUICK;
   const tid =
     pathname.match(/\/(?:host\/tournaments|t)\/([0-9a-f-]{36})/)?.[1] ?? null;
+
+  // Where this tournament is (status, and whether QR side action sign-up is open).
+  useEffect(() => {
+    if (!tid) return;
+    let off = false;
+    (async () => {
+      const supabase = createClient();
+      const { data } = await supabase
+        .from("tournaments")
+        .select("status,side_action_open")
+        .eq("id", tid)
+        .maybeSingle();
+      if (!off && data) setStage({ status: data.status as string, sideOpen: !!data.side_action_open });
+    })();
+    return () => { off = true; };
+  }, [tid, pathname]);
+  const steps = tid ? bowlerSteps(tid, stage) : [];
   const BASE = isHost ? SECTIONS : SECTIONS.filter((x) => x.group === "Bowler");
   const VISIBLE = tid
     ? [
@@ -84,12 +124,15 @@ export default function AppNav() {
                 { label: "Signup form", href: `/t/${tid}/signup` },
               ]
             : [
-                { label: "Standings", href: `/t/${tid}` },
+                ...steps.filter((l) => !l.locked),
                 { label: "Roster & handicaps", href: `/t/${tid}/roster` },
-                { label: "Brackets", href: `/t/${tid}/brackets` },
-                { label: "Your day", href: `/t/${tid}/me` },
+                ...(stage && (stage.status === "in_progress" || stage.status === "completed")
+                  ? [{ label: "Your day", href: `/t/${tid}/me` }]
+                  : []),
               ],
         },
+        // Hosts also see every step bowlers will get, with the locked ones marked.
+        ...(isHost ? [{ group: "What bowlers see", links: steps }] : []),
         ...BASE,
       ]
     : BASE;
@@ -107,8 +150,19 @@ export default function AppNav() {
               <p className="text-ink-soft/60 mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-[0.15em]">
                 {sec.group}
               </p>
-              {sec.links.map((l) => {
-                const active = l.href === "/t" ? pathname === "/t" : pathname.startsWith(l.href);
+              {sec.links.map((l: NavLink) => {
+                if (l.locked) {
+                  return (
+                    <span key={l.href} className="block rounded-xl px-3 py-1.5 text-sm text-ink-soft/50" title={`Bowlers can't see this yet: ${l.locked}`}>
+                      {l.label}
+                      <span className="block text-[10px] uppercase tracking-wide">not yet · {l.locked}</span>
+                    </span>
+                  );
+                }
+                const active =
+                  l.href === "/t" || l.href === `/t/${tid}`
+                    ? pathname === l.href
+                    : pathname.startsWith(l.href);
                 return (
                   <Link key={l.href} href={l.href}
                     className={`block rounded-xl px-3 py-2 text-sm transition-colors ${
@@ -179,7 +233,11 @@ export default function AppNav() {
                   {s.group}
                 </p>
                 <div className="space-y-1">
-                  {s.links.map((l) => (
+                  {s.links.map((l: NavLink) => l.locked ? (
+                    <span key={l.href} className="block rounded-xl px-3 py-2 text-sm text-ink-soft/50">
+                      {l.label} <span className="text-[10px] uppercase">· not yet</span>
+                    </span>
+                  ) : (
                     <Link
                       key={l.href}
                       href={l.href}

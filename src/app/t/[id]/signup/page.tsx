@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import SignupForm from "./signup-form";
 import FlyerView from "@/components/flyer-view";
+import TournamentInfo from "@/components/tournament-info";
 
 export const revalidate = 0;
 
@@ -54,6 +55,7 @@ export default async function TeamSignupPage({
         <h1 className="mt-1 text-2xl font-semibold">{tournament.name}</h1>
       </header>
 
+      <TournamentInfo tournamentId={id} />
       {flyerUrl && <FlyerView url={flyerUrl} name={tournament.name} />}
 
       {tournament.signups_open ? (

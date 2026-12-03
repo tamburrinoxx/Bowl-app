@@ -1,4 +1,5 @@
 import Link from "next/link";
+import TournamentInfo from "@/components/tournament-info";
 import { createClient } from "@/lib/supabase/server";
 import { NavBar } from "@/components/nav-bar";
 import { BracketTree } from "@/components/bracket-tree";
@@ -79,6 +80,8 @@ export default async function PublicBracketsPage({
           <h1 className="font-display text-ink mb-8 text-4xl leading-none">
             Brackets
           </h1>
+
+          <TournamentInfo tournamentId={id} collapsed />
 
           {allMatches.length > 0 && (
             <AliveRecap

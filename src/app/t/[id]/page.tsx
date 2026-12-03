@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { StandingsRow, Tournament } from "@/types";
 import BowlerPanel from "./bowler-panel";
 import StandingsBoard from "./standings-board";
+import TournamentInfo from "@/components/tournament-info";
 import SideResultsPanel from "@/app/host/tournaments/[id]/side-results-panel";
 import { NavBar } from "@/components/nav-bar";
 import { formatMoney } from "@/lib/payouts";
@@ -84,6 +85,8 @@ export default async function PublicTournamentPage({
             {tournament.status.replace("_", " ")}
           </span>
         </div>
+
+        <TournamentInfo tournamentId={id} collapsed />
 
         <div className="mb-6 flex justify-end">
           <Link

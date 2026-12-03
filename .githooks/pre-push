@@ -1,7 +1,8 @@
 #!/bin/sh
 export PATH="$PWD/node_modules/.bin:$PATH"
 echo "Running build before push..."
-if ! npm run build > /tmp/pinfall-build.log 2>&1; then
+# Build into a separate folder so a running local dev server (.next) isn't broken.
+if ! NEXT_DIST_DIR=.next-prepush npm run build > /tmp/pinfall-build.log 2>&1; then
   echo ""
   echo "BUILD FAILED — push cancelled. Last 25 lines:"
   echo ""

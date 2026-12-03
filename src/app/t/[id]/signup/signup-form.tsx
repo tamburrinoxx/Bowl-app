@@ -58,6 +58,8 @@ export default function SignupForm({
   ]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Required: the captain confirms the averages and accepts the consequences.
+  const [attested, setAttested] = useState(false);
   const [done, setDone] = useState<null | {
     waitlisted: boolean;
     teamName: string;
@@ -70,11 +72,12 @@ export default function SignupForm({
   const total = handicaps.reduce<number>((s, h) => s + (h ?? 0), 0);
   const baker = complete ? Math.round(total / 3) : null;
 
-  const ready =
+  const filledIn =
     Boolean(squadId) &&
     email.includes("@") &&
     complete &&
     rows.every((r) => r.name.trim().length > 1);
+  const ready = filledIn && attested;
 
   function setRow(i: number, patch: Partial<Row>) {
     setRows((prev) => prev.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -293,6 +296,25 @@ export default function SignupForm({
         </div>
       )}
 
+      <label
+        className={`mt-4 flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${
+          attested ? "border-accent/60 bg-accent/10" : "border-warning/60 bg-warning/10"
+        }`}
+      >
+        <input
+          type="checkbox"
+          checked={attested}
+          onChange={(e) => setAttested(e.target.checked)}
+          className="mt-0.5 h-5 w-5 shrink-0"
+          required
+        />
+        <span>
+          <span className="font-semibold">I confirm every average above is correct.</span>{" "}
+          I understand that if any average is entered wrong, our team will be removed from this
+          tournament and banned from future tournaments.
+        </span>
+      </label>
+
       {error && (
         <p className="mt-4 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm">
           {error}
@@ -307,6 +329,11 @@ export default function SignupForm({
       >
         {busy ? "Submitting..." : "Submit team"}
       </button>
+      {filledIn && !attested && (
+        <p className="text-warning mt-2 text-center text-xs font-semibold">
+          Tick the box above to confirm your averages before submitting.
+        </p>
+      )}
       <p className="mt-3 text-center text-xs opacity-50">
         Averages are verified against bowl.com before squad day.
       </p>
