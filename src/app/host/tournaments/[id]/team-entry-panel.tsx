@@ -203,7 +203,11 @@ export default function TeamEntryPanel({
       for (const g of iCols) scratch += Number(drafts[`g:${e.id}:${b.slot}:${g}`] || 0);
     for (const g of bCols) scratch += Number(drafts[`b:${e.id}:${g}`] || 0);
     const H = Math.round(Number(e.locked_handicap ?? 0));
-    const hcpPins = gamesPerSquad * H + bakerGames * Math.round(H / 3);
+    // Handicap for the games bowled so far, not the whole day: a team game
+    // counts once anyone on the team has a score in it.
+    const teamGamesBowled = iCols.filter((g) => r.some((b) => drafts[`g:${e.id}:${b.slot}:${g}`]?.trim())).length;
+    const bakerBowled = bCols.filter((g) => drafts[`b:${e.id}:${g}`]?.trim()).length;
+    const hcpPins = teamGamesBowled * H + bakerBowled * Math.round(H / 3);
     return { scratch, hcpPins, total: scratch + hcpPins };
   }
 

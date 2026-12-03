@@ -6,7 +6,7 @@ import { formatMoney } from "@/lib/payouts";
 import {
   highGameWins,
   highSeriesWins,
-  eliminatorWins,
+  eliminatorPlaceWins,
   bracketWins,
   rollUp,
   type Buyer,
@@ -31,7 +31,7 @@ export default function PotRecap({
   const load = useCallback(async () => {
     const { data: potData } = await supabase
       .from("side_pots")
-      .select("id, name, pot_type, buy_in, scoring, payout_ratio, bracket_size, participant")
+      .select("id, name, pot_type, buy_in, scoring, payout_ratio, bracket_size, participant, places_paid, leftover_to")
       .eq("tournament_id", tournamentId)
       .order("sort_order");
 
@@ -54,17 +54,22 @@ export default function PotRecap({
     const entries = (entryData as EntryRow[]) ?? [];
     const ids = entries.length ? entries.map((e) => e.id) : ["none"];
 
-    const [{ data: bowlerData }, { data: gameData }, { data: bakerData }, { data: matchData }] =
+    const [{ data: bowlerData }, { data: gameData }, { data: bakerData }, { data: matchData }, { data: cutData }] =
       await Promise.all([
         supabase.from("entry_bowlers").select("entry_id, position, name, handicap").in("entry_id", ids),
         supabase.from("games").select("entry_id, bowler_slot, game_number, scratch_score").in("entry_id", ids),
         supabase.from("baker_games").select("entry_id, game_number, score").in("entry_id", ids),
         supabase
           .from("tournament_matches")
-          .select("side_pot_id, bracket_group, round_number, entry_a, entry_b, winner_entry_id, status")
+          .select("side_pot_id, bracket_group, round_number, entry_a, entry_b, winner_entry_id, status, slot_a, slot_b, winner_slot")
           .eq("tournament_id", tournamentId)
           .not("side_pot_id", "is", null),
+        supabase
+          .from("eliminator_cuts")
+          .select("side_pot_id, entry_id, bowler_slot, cut_after_game")
+          .in("side_pot_id", pots.filter((p) => p.pot_type === "eliminator").map((p) => p.id).concat("00000000-0000-0000-0000-000000000000")),
       ]);
+    const cutRows = (cutData as { side_pot_id: string; entry_id: string; bowler_slot: number | null; cut_after_game: number }[]) ?? [];
 
     // Same identities the pot tables and brackets use: a bowler is
     // "entry:slot" with their own handicap; a team pot plays the Baker games
@@ -119,13 +124,32 @@ export default function PotRecap({
       let potWins: PotWin[] = [];
 
       if (pot.pot_type === "high_game") {
-        potWins = highGameWins(buyers, scores, fee, games, hc);
+        potWins = highGameWins(buyers, scores, fee, games, hc, pot.leftover_to === "kept" ? "kept" : "early_games");
       } else if (pot.pot_type === "high_series") {
         potWins = highSeriesWins(buyers, scores, fee, pot.payout_ratio, hc);
       } else if (pot.pot_type === "eliminator") {
-        potWins = eliminatorWins(buyers, scores, fee, games, hc);
+        // Paid from the cuts actually made, to the number of places chosen for this pot.
+        const cuts = new Map(
+          cutRows
+            .filter((c) => c.side_pot_id === pot.id)
+            .map((c) => [
+              pot.participant === "team" ? `T:${c.entry_id}` : `${c.entry_id}:${c.bowler_slot ?? 1}`,
+              c.cut_after_game,
+            ]),
+        );
+        potWins = eliminatorPlaceWins(buyers, scores, cuts, fee, games, hc, Number(pot.payout_ratio) || 6);
       } else if (pot.pot_type === "brackets") {
-        const mine = (matchData ?? []).filter((m: MatchRow) => m.side_pot_id === pot.id);
+        // Matches store the team and the bowler's seat separately; join them
+        // into the same "entry:seat" id the names are keyed by.
+        const seat = (id: string | null, slot: number | null) => (id ? `${id}:${slot ?? 1}` : null);
+        const mine = ((matchData ?? []) as MatchRow[])
+          .filter((m) => m.side_pot_id === pot.id)
+          .map((m) => ({
+            ...m,
+            entry_a: seat(m.entry_a, m.slot_a),
+            entry_b: seat(m.entry_b, m.slot_b),
+            winner_entry_id: seat(m.winner_entry_id, m.winner_slot),
+          }));
         potWins = bracketWins(mine, names, fee, pot.bracket_size || 8);
       }
 
@@ -194,6 +218,8 @@ interface PotRow {
   payout_ratio: number;
   bracket_size: number;
   participant: string | null;
+  places_paid: number | null;
+  leftover_to: string | null;
 }
 
 interface BuyRow {
@@ -231,4 +257,7 @@ interface MatchRow {
   entry_b: string | null;
   winner_entry_id: string | null;
   status: string;
+  slot_a: number | null;
+  slot_b: number | null;
+  winner_slot: number | null;
 }

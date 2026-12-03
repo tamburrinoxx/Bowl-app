@@ -34,11 +34,13 @@ export default function CheckInPanel({
   tournamentId,
   entries,
   entryFee,
+  scratchFee = 0,
   locked,
 }: {
   tournamentId: string;
   entries: Entry[];
   entryFee: number | null;
+  scratchFee?: number | null;
   locked: boolean;
 }) {
   const supabase = createClient();
@@ -46,19 +48,13 @@ export default function CheckInPanel({
 
   const [pots, setPots] = useState<SidePot[]>([]);
   const [sold, setSold] = useState<Record<string, PotEntry>>({});
+  // Every side pot buy-in for these teams (bowler and team pots), with its
+  // price, so Owed counts the same things as Roster -> Payments.
+  const [buys, setBuys] = useState<{ id: string; entry_id: string; cost: number; paid: boolean }[]>([]);
   const [busy, setBusy] = useState(false);
   const [edits, setEdits] = useState<Record<string, { name: string; avg: string; hdcp: string; lane: string }>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [isLocked, setIsLocked] = useState(locked);
-
-  async function togglePaid(entry: Entry) {
-    setBusy(true);
-    const { error } = await supabase
-      .from("entries").update({ paid: !entry.paid }).eq("id", entry.id);
-    setBusy(false);
-    if (error) { setIsError(true); setMessage(error.message); return; }
-    router.refresh();
-  }
 
   async function toggleLock() {
     const next = !isLocked;
@@ -125,6 +121,7 @@ export default function CheckInPanel({
 
     if (!potList.length || !entries.length) {
       setSold({});
+      setBuys([]);
       return;
     }
 
@@ -132,6 +129,15 @@ export default function CheckInPanel({
       .from("side_pot_entries")
       .select("id, side_pot_id, entry_id, quantity, paid")
       .in("side_pot_id", potList.map((p) => p.id));
+    const price = new Map(potList.map((p) => [p.id, Number(p.buy_in)]));
+    setBuys(
+      ((soldData as PotEntry[]) ?? []).map((b) => ({
+        id: b.id,
+        entry_id: b.entry_id,
+        cost: (price.get(b.side_pot_id) ?? 0) * Number(b.quantity),
+        paid: !!b.paid,
+      })),
+    );
 
     const map: Record<string, PotEntry> = {};
     for (const s of (soldData as PotEntry[]) ?? []) {
@@ -249,12 +255,25 @@ export default function CheckInPanel({
     router.refresh();
   }
 
-  function owedFor(entryId: string) {
-    const side = pots.reduce((sum, p) => {
-      const s = sold[key(p.id, entryId)];
-      return sum + (s ? s.quantity * Number(p.buy_in) : 0);
-    }, 0);
-    return (entryFee ?? 0) + side;
+  const feeFor = (entry: Entry) =>
+    (entryFee ?? 0) + ((entry as Entry & { scratch_division?: boolean | null }).scratch_division ? Number(scratchFee ?? 0) : 0);
+  /** Everything a team owes (entry, scratch, side action) and what's still due. */
+  function dueFor(entry: Entry) {
+    const mine = buys.filter((b) => b.entry_id === entry.id);
+    const total = feeFor(entry) + mine.reduce((t, b) => t + b.cost, 0);
+    const due = (entry.paid ? 0 : feeFor(entry)) + mine.filter((b) => !b.paid).reduce((t, b) => t + b.cost, 0);
+    return { total, due };
+  }
+  /** Mark the whole team paid (entry and every side pot), or undo it. */
+  async function setAllPaid(entry: Entry, v: boolean) {
+    setBusy(true);
+    const ids = buys.filter((b) => b.entry_id === entry.id).map((b) => b.id);
+    const { error } = await supabase.from("entries").update({ paid: v }).eq("id", entry.id);
+    if (!error && ids.length) await supabase.from("side_pot_entries").update({ paid: v }).in("id", ids);
+    setBusy(false);
+    if (error) { setIsError(true); setMessage(error.message); return; }
+    setBuys((prev) => prev.map((b) => (b.entry_id === entry.id ? { ...b, paid: v } : b)));
+    router.refresh();
   }
 
   if (!entries.length) {
@@ -265,13 +284,14 @@ export default function CheckInPanel({
     );
   }
 
-  const grandTotal = entries.reduce((s, e) => s + owedFor(e.id), 0);
+  const grandTotal = entries.reduce((s, e) => s + dueFor(e).total, 0);
+  const grandDue = entries.reduce((s, e) => s + dueFor(e).due, 0);
 
   const sortedEntries = [...visible].sort((a, b) => {
     if (sortKey === "name") return sortDir * a.entry_name.localeCompare(b.entry_name);
     if (sortKey === "verif")
       return sortDir * a.verification_status.localeCompare(b.verification_status);
-    if (sortKey === "owed") return sortDir * (owedFor(a.id) - owedFor(b.id));
+    if (sortKey === "owed") return sortDir * (dueFor(a).due - dueFor(b).due);
     if (sortKey.startsWith("pot:")) {
       const pid = sortKey.slice(4);
       const qa = sold[key(pid, a.id)]?.quantity ?? 0;
@@ -446,10 +466,22 @@ export default function CheckInPanel({
                   );
                 })}
                 <td className="font-score px-4 py-2 text-right">
-                  <button onClick={() => togglePaid(entry)} disabled={busy || isLocked}
-                    className={entry.paid ? "text-ink-soft line-through" : "text-money"}>
-                    {formatMoney(owedFor(entry.id))}
-                  </button>
+                  {(() => {
+                    const { total, due } = dueFor(entry);
+                    return (
+                      <button
+                        onClick={() => setAllPaid(entry, due > 0)}
+                        disabled={busy || isLocked}
+                        title={due > 0 ? "Mark everything this team owes as paid" : "Undo paid"}
+                        className={due > 0 ? "text-warning" : "text-money"}
+                      >
+                        {due > 0 ? `${formatMoney(due)} due` : `✓ ${formatMoney(total)}`}
+                        {due > 0 && due !== total && (
+                          <span className="text-ink-soft block text-[10px] font-normal">of {formatMoney(total)}</span>
+                        )}
+                      </button>
+                    );
+                  })()}
                 </td>
                 <td className="px-4 py-2 text-right">
                   <VerifyBadge
@@ -515,11 +547,14 @@ export default function CheckInPanel({
         })}
 
       <p className="text-ink-soft mt-4 text-sm">
-        {entryFee
-          ? `Includes ${formatMoney(entryFee)} entry fee. `
-          : "No entry fee set on this tournament. "}
-        Total across all entries:{" "}
-        <span className="font-score text-ink">{formatMoney(grandTotal)}</span>
+        Owed is the entry fee{scratchFee ? " (plus scratch division)" : ""} and all side action; tap it to mark a whole team paid.{" "}
+        Total: <span className="font-score text-ink">{formatMoney(grandTotal)}</span>
+        {" · "}
+        {grandDue > 0 ? (
+          <span className="font-score text-warning">{formatMoney(grandDue)} still due</span>
+        ) : (
+          <span className="font-score text-money">all paid</span>
+        )}
       </p>
 
       {message && (

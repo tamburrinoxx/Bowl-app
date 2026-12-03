@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { cashingSpots, distributePayouts, formatMoney } from "@/lib/payouts";
 import { squadPill } from "@/lib/squadColors";
+import { gamePools, splitTie } from "@/lib/sidePots";
 
 interface SidePot {
   id: string;
@@ -13,6 +14,7 @@ interface SidePot {
   scoring: string;
   participant: string;
   payout_ratio: number;
+  leftover_to: string | null;
 }
 
 interface Buyer {
@@ -48,7 +50,7 @@ export default function SideResultsPanel({
   const load = useCallback(async () => {
     const { data: potData } = await supabase
       .from("side_pots")
-      .select("id, name, pot_type, buy_in, scoring, participant, payout_ratio")
+      .select("id, name, pot_type, buy_in, scoring, participant, payout_ratio, leftover_to")
       .eq("tournament_id", tournamentId)
       .in("pot_type", ["high_game", "high_series"])
       .order("sort_order");
@@ -271,12 +273,10 @@ function HighGamePot({
   const sold = buyers.reduce((s, b) => s + b.quantity, 0);
   const fund = sold * Number(pot.buy_in);
   const games = Math.max(1, gamesPerSquad);
-  // Flat whole-dollar share per game. Anything left over is surfaced as a
-  // remainder rather than being silently absorbed into one game.
-  const unit = 1;
-  const share = Math.floor(fund / games);
-  const perGame: number[] = Array.from({ length: games }, () => share);
-  const remainder = fund - share * games;
+  // Whole-dollar share per game; the pot's setting decides whether the odd
+  // dollars go to the earliest games or are kept aside (same rule as the recap).
+  const leftover = pot.leftover_to === "kept" ? "kept" : "early_games";
+  const { pools: perGame, share, remainder, kept } = gamePools(fund, games, leftover);
   const inPot = new Map(buyers.map((b) => [b.entryId, b]));
 
   const rows = Array.from({ length: games }, (_, i) => i + 1).map((n) => {
@@ -300,7 +300,13 @@ function HighGamePot({
 
   return (
     <div>
-      <PotHeader pot={pot} fund={fund} sold={sold} note={`${formatMoney(share)} per game${remainder ? ` · ${formatMoney(remainder)} left` : ""}`} />
+      <PotHeader pot={pot} fund={fund} sold={sold} note={`${formatMoney(share)} per game${
+        remainder
+          ? kept
+            ? ` · ${formatMoney(kept)} kept aside`
+            : ` · +$1 to the first ${remainder === 1 ? "game" : `${remainder} games`}`
+          : ""
+      }`} />
       {buyers.length === 0 ? (
         <p className="text-ink-soft rounded-2xl bg-white/5 p-4 text-sm">
           Nobody in this pot yet.
@@ -320,12 +326,12 @@ function HighGamePot({
               {rows.map((r) => {
                 const live = r.leaders.length > 0;
                 const pool = perGame[r.game - 1] ?? 0;
-                // Ties split the game's pool exactly; the odd $5 goes to the
-                // first name so the total still matches.
+                // Ties split the game's pool to the dollar; any odd dollar goes
+                // to the first name (same as the payout recap).
                 const n = r.leaders.length || 1;
-                const each = Math.floor(pool / n / 5) * 5;
-                const extra = pool - each * n;
-                const split = each;
+                const parts = splitTie(pool, n);
+                const split = parts[n - 1];
+                const extra = parts[0] - split;
                 return (
                   <tr
                     key={r.game}

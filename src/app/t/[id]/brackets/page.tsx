@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { NavBar } from "@/components/nav-bar";
 import { BracketTree } from "@/components/bracket-tree";
 import AliveRecap from "./alive-recap";
+import EliminatorPanel from "@/app/host/tournaments/[id]/eliminator-panel";
 import { bracketPayout } from "@/lib/bracketPots";
 
 export default async function PublicBracketsPage({
@@ -16,7 +17,7 @@ export default async function PublicBracketsPage({
 
   const { data: tournament } = await supabase
     .from("tournaments")
-    .select("id, name, center_name")
+    .select("id, name, center_name, games_per_squad, baker_games")
     .eq("id", id)
     .single();
 
@@ -139,6 +140,16 @@ export default async function PublicBracketsPage({
               </div>
             );
           })}
+
+          <section className="glass-panel mt-8">
+            <h2 className="font-display text-ink mb-3 text-2xl">Eliminators</h2>
+            <EliminatorPanel
+              tournamentId={id}
+              gamesPerSquad={tournament.games_per_squad ?? 3}
+              bakerGames={tournament.baker_games ?? 0}
+              readOnly
+            />
+          </section>
 
           <Link
             href={`/t/${id}`}

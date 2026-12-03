@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import SignupsList from "./signups-list";
 
@@ -12,11 +13,19 @@ export default async function HostSignupsPage({
   const { id } = await params;
   const supabase = await createClient();
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
   const { data: tournament } = await supabase
     .from("tournaments")
-    .select("id,name,signups_open")
+    .select("id,name,signups_open,host_id")
     .eq("id", id)
     .single();
+
+  // Captains' emails and bowlers' phones: the host's business only.
+  if (!tournament || tournament.host_id !== user.id) redirect("/host/tournaments");
 
   const { data: squads } = await supabase
     .from("squads")
@@ -27,7 +36,7 @@ export default async function HostSignupsPage({
   const { data: signups } = await supabase
     .from("team_signups")
     .select(
-      "id,squad_id,entry_id,team_name,captain_email,waitlisted,scratch_division,created_at," +
+      "id,squad_id,entry_id,team_name,captain_email,waitlisted,scratch_division,created_at,averages_attested_at," +
         "team_signup_bowlers(id,slot,bowler_name,phone,reported_average,verified_average,handicap)"
     )
     .eq("tournament_id", id)

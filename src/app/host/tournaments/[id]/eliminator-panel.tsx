@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { formatMoney } from "@/lib/payouts";
+import { ELIMINATOR_RATIO, eliminatorPlaces, eliminatorShares } from "@/lib/sidePots";
 import { squadPill } from "@/lib/squadColors";
 
-type Pot = { id: string; name: string; buy_in: number; scoring: string; participant: string | null };
+type Pot = { id: string; name: string; buy_in: number; scoring: string; participant: string | null; payout_ratio: number | null };
 type Row = {
   entryId: string;
   name: string;
@@ -18,10 +19,13 @@ export default function EliminatorPanel({
   tournamentId,
   gamesPerSquad,
   bakerGames,
+  readOnly = false,
 }: {
   tournamentId: string;
   gamesPerSquad: number;
   bakerGames: number;
+  /** Bowlers' view: standings, cuts and prizes, without the host's controls. */
+  readOnly?: boolean;
 }) {
   const supabase = createClient();
   const [pot, setPot] = useState<Pot | null>(null);
@@ -29,7 +33,6 @@ export default function EliminatorPanel({
   const [buyerCount, setBuyerCount] = useState(0);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [places, setPlaces] = useState("5");
   const [elimGames, setElimGames] = useState(String(gamesPerSquad));
   const [cutCount, setCutCount] = useState("");
   const [sortGame, setSortGame] = useState<number | null>(null);
@@ -42,7 +45,7 @@ export default function EliminatorPanel({
   const load = useCallback(async () => {
     const { data: potData } = await supabase
       .from("side_pots")
-      .select("id, name, buy_in, scoring, participant")
+      .select("id, name, buy_in, scoring, participant, payout_ratio")
       .eq("tournament_id", tournamentId)
       .eq("pot_type", "eliminator")
       .order("sort_order");
@@ -160,7 +163,19 @@ export default function EliminatorPanel({
   const gameCount = Math.max(1, Number(elimGames) || 1);
   const perGameCut = Math.floor(buyerCount / gameCount);
   const fund = buyerCount * Number(pot?.buy_in ?? 0);
-  const placeCount = Math.max(1, Number(places) || 1);
+  // Set when the pot is added (Side Action) and editable here; saved on the pot.
+  // Pays 1 place per N entries (set when the pot is added, editable here).
+  const ratio = Number(pot?.payout_ratio) || ELIMINATOR_RATIO;
+  const placeCount = eliminatorPlaces(buyerCount, ratio);
+  async function saveRatio(n: number) {
+    if (!pot) return;
+    setBusy(true);
+    const { error } = await supabase.from("side_pots").update({ payout_ratio: n }).eq("id", pot.id);
+    setBusy(false);
+    if (error) { setMsg(error.message); return; }
+    setPot({ ...pot, payout_ratio: n });
+    setPots((list) => list.map((x) => (x.id === pot.id ? { ...x, payout_ratio: n } : x)));
+  }
 
   async function runCut() {
     if (!pot) return;
@@ -212,7 +227,7 @@ export default function EliminatorPanel({
   }
 
   if (!pot) {
-    return <p className="text-ink-soft text-sm">No eliminator pot on this tournament.</p>;
+    return readOnly ? null : <p className="text-ink-soft text-sm">No eliminator pot on this tournament.</p>;
   }
 
   const cols = Array.from({ length: gameCount }, (_, i) => i + 1);
@@ -226,11 +241,15 @@ export default function EliminatorPanel({
     if (xv != null || yv != null) return (yv ?? -1) - (xv ?? -1);
     return y.total - x.total;
   });
-  // Equal shares rounded down to $5; whatever that leaves goes to 1st, so the
-  // places always add up to exactly the fund (rounding up could pay out more
-  // than was taken in).
-  const share = placeCount > 0 ? Math.floor(fund / placeCount / 5) * 5 : 0;
-  const firstShare = fund - share * (placeCount - 1);
+  // Prizes follow the finishing order (still alive by total, then those cut
+  // later before those cut earlier), the same order the payout recap uses.
+  const shares = eliminatorShares(fund, Math.min(placeCount, Math.max(1, rows.length)));
+  const finishing = [...rows].sort((x, y) => {
+    if ((x.cutAfter === null) !== (y.cutAfter === null)) return x.cutAfter === null ? -1 : 1;
+    if (x.cutAfter !== y.cutAfter) return (y.cutAfter ?? 0) - (x.cutAfter ?? 0);
+    return y.total - x.total;
+  });
+  const prizeOf = new Map(finishing.slice(0, shares.length).map((r, i) => [r.entryId, shares[i]]));
 
   return (
     <div>
@@ -278,8 +297,12 @@ export default function EliminatorPanel({
       )}
       <div className="mb-3 flex flex-wrap items-end gap-3">
         <span className="text-ink-soft text-sm">
-          {alive.length} alive of {buyerCount} · fund {formatMoney(fund)} · cutting {perGameCut} per game
+          {alive.length} alive of {buyerCount} · fund {formatMoney(fund)}
+          {readOnly
+            ? ` · pays ${placeCount} ${placeCount === 1 ? "place" : "places"} (1 in ${ratio})`
+            : ` · cutting ${perGameCut} per game`}
         </span>
+        {!readOnly && (<>
         <label className="text-ink-soft flex flex-col text-xs">
           Games
           <input value={elimGames} onChange={(e) => setElimGames(e.target.value)}
@@ -292,9 +315,22 @@ export default function EliminatorPanel({
             className="glass-input mt-1 w-20 px-2 py-1 text-ink" />
         </label>
         <label className="text-ink-soft flex flex-col text-xs">
-          Places paid
-          <input value={places} onChange={(e) => setPlaces(e.target.value)}
-            inputMode="numeric" className="glass-input mt-1 w-16 px-2 py-1 text-ink" />
+          Pays 1 in
+          <span className="flex items-center gap-2">
+            <select
+              value={ratio}
+              disabled={busy}
+              onChange={(e) => saveRatio(Number(e.target.value))}
+              className="glass-input mt-1 px-2 py-1 text-ink"
+            >
+              {[2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20].map((n) => (
+                <option key={n} value={n}>{n}</option>
+              ))}
+            </select>
+            <span className="text-ink-soft mt-1 whitespace-nowrap">
+              = {placeCount} {placeCount === 1 ? "place" : "places"}
+            </span>
+          </span>
         </label>
         <button onClick={runCut} disabled={busy || alive.length <= 1}
           className="rounded bg-accent px-3 py-2 text-sm font-bold text-black disabled:opacity-40">
@@ -304,6 +340,7 @@ export default function EliminatorPanel({
           className="rounded border border-white/20 px-3 py-2 text-sm text-white/70">
           Undo last cut
         </button>
+        </>)}
       </div>
 
       <div className="text-ink-soft mb-1 flex items-center gap-2 px-3 text-[10px] uppercase">
@@ -320,9 +357,11 @@ export default function EliminatorPanel({
       </div>
 
       <div className="space-y-1">
-        {sortedRows.map((r, i) => {
+        {/* Host: sorted by the game being cut. Bowlers: finishing order, so the
+            place numbers line up with the prize money. */}
+        {(readOnly ? finishing : sortedRows).map((r, i) => {
           const out = r.cutAfter !== null;
-          const paid = !out && i < placeCount ? (i === 0 ? firstShare : share) : 0;
+          const paid = prizeOf.get(r.entryId) ?? 0;
           return (
             <div key={r.entryId}
               className={`flex items-center gap-2 rounded-xl px-3 py-1.5 ${out ? "bg-white/[0.03]" : "bg-white/5"}`}>

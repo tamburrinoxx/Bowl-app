@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import RyderPanel from "../ryder-panel";
 
@@ -10,8 +11,15 @@ export default async function HostRyderPage({
   const { id } = await params;
   const supabase = await createClient();
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
   const { data: tournament } = await supabase
-    .from("tournaments").select("id, name").eq("id", id).single();
+    .from("tournaments").select("id, name, host_id").eq("id", id).single();
+
+  if (tournament && tournament.host_id !== user.id) redirect("/host/tournaments");
 
   if (!tournament) {
     return (

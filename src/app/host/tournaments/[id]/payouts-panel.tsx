@@ -181,6 +181,16 @@ export default function PayoutsPanel({
         </p>
       </div>
 
+      {/* The table was made for a different field size: standings and the
+          cash line use it, so flag it until it's regenerated. */}
+      {rows.length > 0 && rows.length !== spots && (
+        <p className="bg-warning/15 text-warning mt-3 rounded-xl px-3 py-2 text-sm font-semibold">
+          Out of date: the table pays {rows.length} {rows.length === 1 ? "place" : "places"}, but {entryCount}{" "}
+          {entryCount === 1 ? "entry" : "entries"} at 1:{ratioNum} should pay {spots}. Press Regenerate once entries
+          close.
+        </p>
+      )}
+
       {rows.length > 0 && (
         <>
           <div className="overflow-x-auto rounded-2xl bg-white/5">

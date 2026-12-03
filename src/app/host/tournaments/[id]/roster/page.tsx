@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import RosterGrid from "./roster-grid";
 
@@ -12,11 +13,19 @@ export default async function RosterPage({
   const { id } = await params;
   const supabase = await createClient();
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
   const { data: tournament } = await supabase
     .from("tournaments")
-    .select("id,name,handicap_base,handicap_percent,entry_fee,scratch_fee")
+    .select("id,name,host_id,handicap_base,handicap_percent,entry_fee,scratch_fee")
     .eq("id", id)
     .single();
+
+  // Payments, averages and side action are the host's business only.
+  if (!tournament || tournament.host_id !== user.id) redirect("/host/tournaments");
 
   const { data: entries } = await supabase
     .from("entries")

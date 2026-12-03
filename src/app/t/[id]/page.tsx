@@ -6,6 +6,7 @@ import BowlerPanel from "./bowler-panel";
 import StandingsBoard from "./standings-board";
 import TournamentInfo from "@/components/tournament-info";
 import SideResultsPanel from "@/app/host/tournaments/[id]/side-results-panel";
+import EliminatorPanel from "@/app/host/tournaments/[id]/eliminator-panel";
 import { NavBar } from "@/components/nav-bar";
 import { formatMoney } from "@/lib/payouts";
 import { tournamentMetadata } from "@/lib/tournamentMeta";
@@ -83,7 +84,15 @@ export default async function PublicTournamentPage({
             <h1 className="font-display text-4xl md:text-5xl text-ink">{tournament.name}</h1>
             {tournament.starts_at && (
               <p className="text-ink-soft text-sm mt-1">
-                {new Date(tournament.starts_at).toLocaleString()}
+                {/* The date is stored as a calendar day; read it without shifting
+                    zones (showing a time here was misleading, e.g. 5:00 AM). */}
+                {new Date(tournament.starts_at).toLocaleDateString("en-US", {
+                  weekday: "long",
+                  month: "long",
+                  day: "numeric",
+                  year: "numeric",
+                  timeZone: "UTC",
+                })}
               </p>
             )}
           </div>
@@ -136,6 +145,15 @@ export default async function PublicTournamentPage({
             tournamentId={tournament.id}
             gamesPerSquad={tournament.games_per_squad}
           />
+          <div className="mt-8">
+            <h3 className="font-display text-ink mb-3 text-lg">Eliminators</h3>
+            <EliminatorPanel
+              tournamentId={tournament.id}
+              gamesPerSquad={tournament.games_per_squad}
+              bakerGames={tournament.baker_games ?? 0}
+              readOnly
+            />
+          </div>
         </section>
       </div>
     </main>

@@ -63,11 +63,13 @@ export default function ProfilePage() {
 
     const { data: profileRow } = await supabase
       .from("profiles")
-      .select("*")
+      // Only the public profile columns: email and phone aren't readable from the browser.
+      .select("id,full_name,home_center,role,created_at,updated_at,bowl_id,handedness")
       .eq("id", user.id)
       .maybeSingle();
 
-    setProfile(profileRow);
+    // Private columns (email, phone, USBC number) aren't read here.
+    setProfile(profileRow ? { ...profileRow, email: null, phone: null, usbc_id: null } : null);
 
     if (profileRow) {
       const { data: avgRows } = await supabase

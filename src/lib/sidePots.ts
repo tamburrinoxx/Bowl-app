@@ -37,20 +37,62 @@ function scoreOf(s: GameScore, buyers: Buyer[], useHandicap: boolean): number {
 }
 
 /** Top score in every game, fund split evenly across the games. */
+/** Where dollars that don't split evenly across a high game pot's games go. */
+export type Leftover = "early_games" | "kept";
+
+/**
+ * Split a high game fund across its games. "early_games": the odd dollars go
+ * one each to game 1, 2, ... so the whole pot is paid. "kept": every game gets
+ * the same whole-dollar share and the odd dollars are kept aside.
+ */
+export function gamePools(fund: number, games: number, leftover: Leftover = "early_games") {
+  const n = Math.max(1, games);
+  const share = Math.floor(fund / n);
+  const remainder = fund - share * n;
+  const pools = Array.from({ length: n }, (_, i) => share + (leftover === "early_games" && i < remainder ? 1 : 0));
+  return { pools, kept: leftover === "kept" ? remainder : 0, share, remainder };
+}
+
+/** A tie splits a pool to the dollar; any odd dollar goes to the first name. */
+export function splitTie(pool: number, ways: number): number[] {
+  const n = Math.max(1, ways);
+  const each = Math.floor(pool / n);
+  return Array.from({ length: n }, (_, i) => each + (i === 0 ? pool - each * n : 0));
+}
+
+/** Default eliminator payout: 1 place for every 6 entries. */
+export const ELIMINATOR_RATIO = 6;
+
+/** How many places an eliminator pays: 1 per `ratio` entries, at least 1. */
+export function eliminatorPlaces(entries: number, ratio: number): number {
+  return cashingSpots(entries, ratio || ELIMINATOR_RATIO);
+}
+
+/**
+ * Eliminator prize shares for the top `places`, on the same curve as the
+ * tournament payouts: the last one standing gets the most, stepping down by
+ * place, rounded to $5 and adding up to the fund.
+ */
+export function eliminatorShares(fund: number, places: number): number[] {
+  const n = Math.max(1, Math.floor(places));
+  if (n === 1) return [fund];
+  return distributePayouts(fund, n).map((r) => r.amount);
+}
+
 export function highGameWins(
   buyers: Buyer[],
   scores: GameScore[],
   buyIn: number,
   games: number,
   useHandicap: boolean,
+  leftover: Leftover = "early_games",
 ): PotWin[] {
   const fund = total(buyers) * buyIn;
-  const share = Math.floor(fund / Math.max(1, games));
-  const remainder = fund - share * games;
+  const { pools } = gamePools(fund, games, leftover);
   const wins: PotWin[] = [];
 
   for (let n = 1; n <= games; n++) {
-    const pool = share + (n <= remainder ? 1 : 0);
+    const pool = pools[n - 1] ?? 0;
     const inGame = scores
       .filter((s) => s.game_number === n && buyers.some((b) => b.entryId === s.entry_id))
       .map((s) => ({ id: s.entry_id, val: scoreOf(s, buyers, useHandicap) }));
@@ -58,13 +100,13 @@ export function highGameWins(
 
     const top = Math.max(...inGame.map((x) => x.val));
     const leaders = inGame.filter((x) => x.val === top);
-    const each = Math.floor(pool / leaders.length);
+    const amounts = splitTie(pool, leaders.length);
 
-    for (const l of leaders) {
+    for (const [i, l] of leaders.entries()) {
       wins.push({
         entryId: l.id,
         name: buyers.find((b) => b.entryId === l.id)?.name ?? "—",
-        amount: each,
+        amount: amounts[i],
         detail: `Game ${n} high (${top})${leaders.length > 1 ? ", split" : ""}`,
       });
     }
@@ -135,6 +177,66 @@ export function eliminatorWins(
   if (!winner) return [];
 
   return [{ entryId: winner.entryId, name: winner.name, amount: fund, detail: "Last one standing" }];
+}
+
+/**
+ * Eliminator payouts from the cuts the host actually made. Decided once every
+ * player still alive has a score in the final game. Finishing order: still
+ * alive (by total), then those cut later before those cut earlier (by total).
+ * Pays 1 place per `ratio` entries (eliminatorPlaces), shared with eliminatorShares.
+ */
+export function eliminatorPlaceWins(
+  buyers: Buyer[],
+  scores: GameScore[],
+  cuts: Map<string, number>,
+  buyIn: number,
+  games: number,
+  useHandicap: boolean,
+  ratio: number,
+): PotWin[] {
+  const fund = total(buyers) * buyIn;
+  if (buyers.length < 2 || games < 1) return [];
+  const places = eliminatorPlaces(buyers.length, ratio);
+  const rows = buyers.map((b) => {
+    const cutAfter = cuts.get(b.entryId) ?? null;
+    const mine = scores.filter(
+      (s) => s.entry_id === b.entryId && s.game_number <= games && (cutAfter === null || s.game_number <= cutAfter),
+    );
+    return {
+      b,
+      cutAfter,
+      total: mine.reduce((t, s) => t + scoreOf(s, buyers, useHandicap), 0),
+      hasFinal: mine.some((s) => s.game_number === games),
+    };
+  });
+  const alive = rows.filter((r) => r.cutAfter === null);
+  if (!alive.length || alive.some((r) => !r.hasFinal)) return [];
+  // An eliminator is only decided once its cuts have been made: a cut after
+  // every game before the last (unless the field is already down to the
+  // places being paid). Otherwise it would just be "highest total".
+  const cutGames = new Set([...cuts.values()]);
+  const cutEveryGame = Array.from({ length: games - 1 }, (_, i) => i + 1).every((g) => cutGames.has(g));
+  if (!cutEveryGame && alive.length > Math.max(1, places)) return [];
+
+  rows.sort((x, y) => {
+    if ((x.cutAfter === null) !== (y.cutAfter === null)) return x.cutAfter === null ? -1 : 1;
+    if (x.cutAfter !== y.cutAfter) return (y.cutAfter ?? 0) - (x.cutAfter ?? 0);
+    return y.total - x.total;
+  });
+  const n = Math.min(Math.max(1, places), rows.length);
+  const shares = eliminatorShares(fund, n);
+  return rows.slice(0, n).map((r, i) => ({
+    entryId: r.b.entryId,
+    name: r.b.name,
+    amount: shares[i],
+    detail: n === 1 ? "Last one standing" : `Eliminator ${ordinal(i + 1)} place`,
+  }));
+}
+
+function ordinal(n: number) {
+  const s = ["th", "st", "nd", "rd"];
+  const v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }
 
 export interface BracketMatch {

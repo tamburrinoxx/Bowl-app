@@ -16,7 +16,17 @@ interface SidePot {
   allow_multiple: boolean;
   sort_order: number;
   participant: string | null;
+  places_paid: number | null;
+  leftover_to: string | null;
 }
+
+// Eliminators pay 1 place for every N entries; 1 in 6 is the standard.
+const RATIO_CHOICES = [2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20];
+const ratioLabel = (n: number) => `1 in ${n}${n === 6 ? " (standard)" : ""}`;
+const LEFTOVER_CHOICES = [
+  { value: "early_games", label: "Go to the earliest games" },
+  { value: "kept", label: "Kept aside" },
+];
 
 // Pot types a team can play on its Baker games. Brackets are drawn per bowler.
 const TEAM_OK = new Set(["high_game", "high_series", "eliminator"]);
@@ -40,6 +50,9 @@ export default function SidePotsPanel({ tournamentId }: { tournamentId: string }
   const [buyIn, setBuyIn] = useState("5");
   const [scoring, setScoring] = useState("handicap");
   const [participant, setParticipant] = useState<"bowler" | "team">("bowler");
+  // Payout rules, decided when the pot is added (editable in the list later).
+  const [elimRatio, setElimRatio] = useState(6);
+  const [leftoverTo, setLeftoverTo] = useState("early_games");
   const team = participant === "team" && TEAM_OK.has(potType);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -102,6 +115,8 @@ export default function SidePotsPanel({ tournamentId }: { tournamentId: string }
       buy_in: Number(buyIn) || 5,
       scoring,
       participant: team ? "team" : "bowler",
+      ...(potType === "eliminator" ? { payout_ratio: elimRatio } : {}),
+      leftover_to: leftoverTo,
       allow_multiple: team ? false : (def?.multiple ?? false),
       sort_order: pots.length,
     });
@@ -116,6 +131,20 @@ export default function SidePotsPanel({ tournamentId }: { tournamentId: string }
 
     setMessage("Side pot added.");
     await load();
+    router.refresh();
+  }
+
+  /** Change a pot's payout rule from the list. */
+  async function updateRule(id: string, patch: { payout_ratio?: number; leftover_to?: string }) {
+    setBusy(true);
+    const { error } = await supabase.from("side_pots").update(patch).eq("id", id);
+    setBusy(false);
+    if (error) {
+      setIsError(true);
+      setMessage(error.message);
+      return;
+    }
+    setPots((list) => list.map((x) => (x.id === id ? { ...x, ...patch } : x)));
     router.refresh();
   }
 
@@ -150,6 +179,37 @@ export default function SidePotsPanel({ tournamentId }: { tournamentId: string }
                     {p.participant === "team" ? " · teams, Baker games" : ""}
                     {p.allow_multiple ? " · multiple allowed" : ""}
                   </p>
+                  {p.pot_type === "eliminator" && (
+                    <label className="text-ink-soft mt-1.5 flex items-center gap-2 text-xs">
+                      Pays
+                      <select
+                        value={Number(p.payout_ratio) || 6}
+                        disabled={busy}
+                        onChange={(e) => updateRule(p.id, { payout_ratio: Number(e.target.value) })}
+                        className="glass-input px-2 py-1 text-xs text-ink"
+                      >
+                        {RATIO_CHOICES.map((n) => (
+                          <option key={n} value={n}>{ratioLabel(n)}</option>
+                        ))}
+                      </select>
+                      <span>entries</span>
+                    </label>
+                  )}
+                  {p.pot_type === "high_game" && (
+                    <label className="text-ink-soft mt-1.5 flex items-center gap-2 text-xs">
+                      Leftover dollars
+                      <select
+                        value={p.leftover_to ?? "early_games"}
+                        disabled={busy}
+                        onChange={(e) => updateRule(p.id, { leftover_to: e.target.value })}
+                        className="glass-input px-2 py-1 text-xs text-ink"
+                      >
+                        {LEFTOVER_CHOICES.map((c) => (
+                          <option key={c.value} value={c.value}>{c.label}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                 </div>
                 <div className="flex items-center gap-4">
                   <div className="text-right">
@@ -221,6 +281,37 @@ export default function SidePotsPanel({ tournamentId }: { tournamentId: string }
             className="glass-input font-score w-24 px-4 py-2.5 text-ink"
           />
         </label>
+
+        {potType === "eliminator" && (
+          <label className="block">
+            <span className="text-ink-soft mb-1.5 block text-xs font-medium">Pays (places per entries)</span>
+            <select
+              value={elimRatio}
+              onChange={(e) => setElimRatio(Number(e.target.value))}
+              className="glass-input px-4 py-2.5 text-ink"
+            >
+              {RATIO_CHOICES.map((n) => (
+                <option key={n} value={n}>{ratioLabel(n)}</option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        {potType === "high_game" && (
+          <label className="block">
+            <span className="text-ink-soft mb-1.5 block text-xs font-medium">Leftover dollars</span>
+            <select
+              value={leftoverTo}
+              onChange={(e) => setLeftoverTo(e.target.value)}
+              className="glass-input px-4 py-2.5 text-ink"
+              title="When the pot doesn't split evenly across the games"
+            >
+              {LEFTOVER_CHOICES.map((c) => (
+                <option key={c.value} value={c.value}>{c.label}</option>
+              ))}
+            </select>
+          </label>
+        )}
 
         <label className="block">
           <span className="text-ink-soft mb-1.5 block text-xs font-medium">Scoring</span>

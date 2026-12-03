@@ -25,6 +25,7 @@ import TestCopyPanel from "./test-copy-panel";
 import LaneMoveSetting from "./lane-move-setting";
 import SideActionSignupSwitch from "./side-action-signup-switch";
 import FlyerPanel from "./flyer-panel";
+import ShortLinkSetting from "./short-link-setting";
 import { squadPill } from "@/lib/squadColors";
 
 export default async function HostTournamentPage({
@@ -213,6 +214,10 @@ export default async function HostTournamentPage({
             <p className="text-xs opacity-60">
               Public signup link: /t/{tournament.id}/signup
             </p>
+            <ShortLinkSetting
+              tournamentId={tournament.id}
+              slug={(tournament as { slug?: string | null }).slug}
+            />
             <FlyerPanel
               tournamentId={tournament.id}
               name={tournament.name}
@@ -237,6 +242,7 @@ export default async function HostTournamentPage({
             tournamentId={tournament.id}
             entries={entries ?? []}
             entryFee={tournament.entry_fee}
+            scratchFee={(tournament as { scratch_fee?: number | null }).scratch_fee ?? 0}
             locked={tournament.check_in_locked ?? false}
           />
         </CollapseSection>

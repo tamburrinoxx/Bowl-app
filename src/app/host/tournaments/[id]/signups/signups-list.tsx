@@ -22,6 +22,7 @@ type Signup = {
   waitlisted: boolean;
   scratch_division: boolean;
   created_at: string;
+  averages_attested_at?: string | null;
   team_signup_bowlers: Bowler[];
 };
 
@@ -96,6 +97,22 @@ export default function SignupsList({
             <a href={`mailto:${s.captain_email}`} className="text-xs underline opacity-60">
               {s.captain_email}
             </a>
+            {/* When the captain ticked "every average above is correct". */}
+            <p className="mt-0.5 text-[11px]">
+              {s.averages_attested_at ? (
+                <span className="text-money">
+                  ✓ Averages confirmed{" "}
+                  {new Date(s.averages_attested_at).toLocaleString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}
+                </span>
+              ) : (
+                <span className="opacity-60">Signed up before the averages confirmation</span>
+              )}
+            </p>
           </div>
           <div className="shrink-0 text-right text-xs opacity-70">
             <div>{total} hdcp</div>
