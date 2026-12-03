@@ -82,7 +82,7 @@ export default function SquadsPanel({
             placeholder="1-24" className="glass-input mt-1 w-24 px-2 py-1.5 text-sm text-ink" />
         </label>
         <button onClick={addSquad} disabled={busy}
-          className="rounded bg-[#B6FF2E] px-3 py-1.5 text-sm font-bold text-black disabled:opacity-40">
+          className="rounded bg-accent px-3 py-1.5 text-sm font-bold text-black disabled:opacity-40">
           Add squad
         </button>
       </div>

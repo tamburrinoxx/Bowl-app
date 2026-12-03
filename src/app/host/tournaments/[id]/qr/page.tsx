@@ -5,10 +5,13 @@ import QrSheet from "./qr-sheet";
 
 export default async function QrPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ for?: string }>;
 }) {
   const { id } = await params;
+  const kind = (await searchParams).for === "side-action" ? "side-action" : "standings";
   const supabase = await createClient();
 
   const {
@@ -44,7 +47,7 @@ export default async function QrPage({
           crumbs={[
             { label: "Tournaments", href: "/host/tournaments" },
             { label: tournament.name, href: `/host/tournaments/${id}` },
-            { label: "Lane card" },
+            { label: kind === "side-action" ? "Side action QR" : "Lane card" },
           ]}
           backHref={`/host/tournaments/${id}`}
         />
@@ -53,6 +56,7 @@ export default async function QrPage({
         tournamentId={id}
         name={tournament.name}
         centerName={tournament.center_name}
+        kind={kind}
       />
     </>
   );

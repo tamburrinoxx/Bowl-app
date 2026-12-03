@@ -58,6 +58,16 @@ export interface Tournament {
   is_ryder: boolean | null;
   baker_games: number | null;
   uses_squads: boolean | null;
+  /** Practice copies are private: kept off the public tournament list. */
+  is_private: boolean | null;
+  lane_count: number | null;
+  lane_start: number | null;
+  lane_move: number | null;
+  lane_move_style: string | null;
+  /** Bowlers can pick their own side action from the QR sign-up page. */
+  side_action_open?: boolean | null;
+  /** Public URL of the flyer shown on the signup page (undefined until the column exists). */
+  flyer_url?: string | null;
 }
 
 export interface Squad {

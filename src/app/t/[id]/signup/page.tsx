@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import SignupForm from "./signup-form";
+import FlyerView from "@/components/flyer-view";
 
 export const revalidate = 0;
 
@@ -26,6 +27,14 @@ export default async function TeamSignupPage({
     .eq("id", id)
     .single();
 
+  // Read on its own so the page still works if the flyer column isn't there.
+  const { data: flyerRow } = await supabase
+    .from("tournaments")
+    .select("flyer_url")
+    .eq("id", id)
+    .maybeSingle();
+  const flyerUrl = (flyerRow as { flyer_url?: string | null } | null)?.flyer_url ?? null;
+
   const { data: openings } = await supabase.rpc("squad_openings", {
     p_tournament: id,
   });
@@ -44,6 +53,8 @@ export default async function TeamSignupPage({
         <p className="text-xs uppercase tracking-[0.2em] opacity-60">Team signup</p>
         <h1 className="mt-1 text-2xl font-semibold">{tournament.name}</h1>
       </header>
+
+      {flyerUrl && <FlyerView url={flyerUrl} name={tournament.name} />}
 
       {tournament.signups_open ? (
         <SignupForm

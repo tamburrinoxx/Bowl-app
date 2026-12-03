@@ -28,7 +28,7 @@ export default function TickerSwitch({ tournamentId, showTicker }: {
     <>
     <button onClick={toggle} disabled={busy}
       className={`mt-3 rounded px-3 py-2 text-sm font-bold ${on
-        ? "bg-[#B6FF2E] text-black"
+        ? "bg-accent text-black"
         : "border border-white/20 text-white/70"}`}>
       Score ticker: {on ? "On" : "Off"}
     </button>

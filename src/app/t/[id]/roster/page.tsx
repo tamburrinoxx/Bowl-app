@@ -85,7 +85,7 @@ export default async function PublicRosterPage({
                 <h2 className="font-semibold">
                   {t.name}
                   {t.scratch && (
-                    <span className="ml-2 rounded bg-[#B6FF2E] px-1.5 py-0.5 text-[10px] font-bold text-black">
+                    <span className="ml-2 rounded bg-accent px-1.5 py-0.5 text-[10px] font-bold text-black">
                       SCRATCH
                     </span>
                   )}

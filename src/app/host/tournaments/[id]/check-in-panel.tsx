@@ -9,6 +9,7 @@ import { buildGroups } from "@/lib/bracketPots";
 import type { Entry } from "@/types";
 import VerifyBadge from "./verify-badge";
 import LaneBar from "./lane-bar";
+import { squadPill, squadText } from "@/lib/squadColors";
 
 interface SidePot {
   id: string;
@@ -72,20 +73,34 @@ export default function CheckInPanel({
   }
   const [sortKey, setSortKey] = useState<SortKey>("lane");
   const [squadLabels, setSquadLabels] = useState<Record<string, string>>({});
+  const [squadOrder, setSquadOrder] = useState<string[]>([]);
+  const [squadColorOrder, setSquadColorOrder] = useState<string[]>([]);
+  // One squad filter for the whole section: it scopes the lane generator and
+  // the check-in table together.
+  const [squadId, setSquadId] = useState<string>("all");
   const squadKey = entries.map((e) => e.squad_id ?? "").join(",");
   useEffect(() => {
     const ids = [...new Set(entries.map((e) => e.squad_id).filter(Boolean))] as string[];
     if (!ids.length) return;
     let off = false;
     (async () => {
-      const { data } = await supabase.from("squads").select("id,label").in("id", ids);
+      // The tournament's full squad list, so each squad keeps the same color
+      // (by start time) even when the page is filtered to one squad.
+      const { data } = await supabase
+        .from("squads").select("id,label,starts_at").eq("tournament_id", tournamentId)
+        .order("starts_at", { nullsFirst: false });
       if (off) return;
+      const list = (data as { id: string; label: string }[]) ?? [];
       const m: Record<string, string> = {};
-      for (const s of (data as { id: string; label: string }[]) ?? []) m[s.id] = s.label;
+      for (const s of list) m[s.id] = s.label;
       setSquadLabels(m);
+      setSquadColorOrder(list.map((s) => s.id));
+      setSquadOrder(list.map((s) => s.id).filter((id) => ids.includes(id)));
     })();
     return () => { off = true; };
   }, [supabase, squadKey]);
+  const visible =
+    squadId === "all" ? entries : entries.filter((e) => e.squad_id === squadId);
   const [sortDir, setSortDir] = useState<1 | -1>(1);
 
   function toggleSort(k: SortKey) {
@@ -252,7 +267,7 @@ export default function CheckInPanel({
 
   const grandTotal = entries.reduce((s, e) => s + owedFor(e.id), 0);
 
-  const sortedEntries = [...entries].sort((a, b) => {
+  const sortedEntries = [...visible].sort((a, b) => {
     if (sortKey === "name") return sortDir * a.entry_name.localeCompare(b.entry_name);
     if (sortKey === "verif")
       return sortDir * a.verification_status.localeCompare(b.verification_status);
@@ -279,24 +294,36 @@ export default function CheckInPanel({
           disabled={busy}
           className={`rounded px-3 py-2 text-sm font-bold ${
             isLocked
-              ? "bg-[#B6FF2E] text-black"
+              ? "bg-accent text-black"
               : "border border-white/20 text-white/70 hover:text-white"
           }`}
         >
           {isLocked ? "\ud83d\udd12 Locked \u2014 Unlock to edit" : "\ud83d\udd13 Lock check-in"}
         </button>
       </div>
-      <div className="mb-3 flex items-center gap-3">
-        <button onClick={toggleLock} disabled={busy}
-          className={`rounded px-3 py-2 text-sm font-bold ${isLocked
-            ? "bg-[#B6FF2E] text-black"
-            : "border border-white/20 text-white/70"}`}>
-          {isLocked ? "Locked \u2014 tap to unlock" : "Lock check-in"}
-        </button>
-      </div>
-      {!isLocked && <LaneBar entries={entries} />}
+      {squadOrder.length > 1 && (
+        <div className="mb-3 flex flex-wrap gap-2">
+          <button type="button" onClick={() => setSquadId("all")}
+            className={`rounded-full px-3 py-1 text-sm ${squadId === "all" ? "bg-accent font-bold text-black" : "bg-white/10 text-white"}`}>
+            All
+          </button>
+          {squadOrder.map((id) => (
+            <button key={id} type="button" onClick={() => setSquadId(id)} style={squadPill(squadColorOrder.indexOf(id), squadId === id)}
+              className={`rounded-full px-3 py-1 text-sm ${squadId === id ? "bg-accent font-bold text-black" : "bg-white/10 text-white"}`}>
+              {squadLabels[id]}
+            </button>
+          ))}
+        </div>
+      )}
+      {!isLocked && (
+        <LaneBar
+          entries={visible}
+          squadLabel={squadId === "all" ? null : squadLabels[squadId] ?? null}
+          needsSquad={squadId === "all" && squadOrder.length > 1}
+        />
+      )}
       <div className="overflow-x-auto rounded-2xl bg-white/5">
-        <table className="w-full text-left">
+        <table className="zebra w-full text-left">
           <thead>
             <tr className="text-ink-soft text-xs uppercase tracking-wide">
               <SortTh label="Lane" k="lane" sortKey={sortKey} sortDir={sortDir} onClick={toggleSort} center />
@@ -315,7 +342,7 @@ export default function CheckInPanel({
                   </span>
                 </th>
               ))}
-              <th className="text-accent px-4 py-3 text-right font-medium">
+              <th className="text-money px-4 py-3 text-right font-medium">
                 <button onClick={() => toggleSort("owed")}>Owed</button></th>
               <th className="px-4 py-3 text-right font-medium">
                 <button onClick={() => toggleSort("verif")}>Average</button></th>
@@ -338,7 +365,8 @@ export default function CheckInPanel({
                     className="glass-input font-score w-14 px-2 py-1.5 text-center text-sm text-ink"
                   />
                 </td>
-                <td className="px-3 py-2 text-center text-xs text-[#B6FF2E]">
+                <td className="px-3 py-2 text-center text-xs"
+                  style={entry.squad_id && squadColorOrder.includes(entry.squad_id) ? squadText(squadColorOrder.indexOf(entry.squad_id)) : undefined}>
                   {squadLabels[entry.squad_id ?? ""] ?? "—"}
                 </td>
                 <td className="text-ink px-4 py-2 text-sm whitespace-nowrap">
@@ -419,7 +447,7 @@ export default function CheckInPanel({
                 })}
                 <td className="font-score px-4 py-2 text-right">
                   <button onClick={() => togglePaid(entry)} disabled={busy || isLocked}
-                    className={entry.paid ? "text-ink-soft line-through" : "text-accent"}>
+                    className={entry.paid ? "text-ink-soft line-through" : "text-money"}>
                     {formatMoney(owedFor(entry.id))}
                   </button>
                 </td>

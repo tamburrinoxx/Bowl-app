@@ -403,7 +403,7 @@ export default function ProfilePage() {
                       setEditingProfile(false);
                       location.reload();
                     }}
-                    className="rounded bg-[#B6FF2E] px-3 py-1 text-sm font-bold text-black"
+                    className="rounded bg-accent px-3 py-1 text-sm font-bold text-black"
                   >Save</button>
                   <button onClick={() => setEditingProfile(false)}
                     className="text-ink-soft text-sm">Cancel</button>

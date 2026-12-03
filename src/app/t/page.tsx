@@ -13,6 +13,7 @@ export default async function PublicTournamentsPage({ searchParams }: { searchPa
   const { data: tournaments } = await supabase
     .from("tournaments")
     .select("*")
+    .or("is_private.is.null,is_private.eq.false")
     .order("starts_at", { ascending: true, nullsFirst: false })
     .returns<Tournament[]>();
 

@@ -273,7 +273,7 @@ export default function RyderPanel({ tournamentId }: { tournamentId: string }) {
           <input value={nameB} onChange={(e) => setNameB(e.target.value)}
             className="glass-input px-3 py-2 text-ink" />
           <button onClick={createTeams} disabled={busy}
-            className="rounded bg-[#B6FF2E] px-4 py-2 font-bold text-black disabled:opacity-40">
+            className="rounded bg-accent px-4 py-2 font-bold text-black disabled:opacity-40">
             Build Ryder Cup
           </button>
         </div>
@@ -334,7 +334,7 @@ export default function RyderPanel({ tournamentId }: { tournamentId: string }) {
           </span>
         ))}
         <button onClick={addMatch} disabled={busy}
-          className="rounded bg-[#B6FF2E] px-3 py-1.5 text-sm font-bold text-black disabled:opacity-40">
+          className="rounded bg-accent px-3 py-1.5 text-sm font-bold text-black disabled:opacity-40">
           Add match
         </button>
         {matches.length > 0 && (
@@ -447,7 +447,7 @@ export default function RyderPanel({ tournamentId }: { tournamentId: string }) {
           <button
             onClick={saveScores}
             disabled={busy}
-            className="mt-2 rounded bg-[#B6FF2E] px-4 py-2 font-bold text-black disabled:opacity-40"
+            className="mt-2 rounded bg-accent px-4 py-2 font-bold text-black disabled:opacity-40"
           >
             Save scores
           </button>

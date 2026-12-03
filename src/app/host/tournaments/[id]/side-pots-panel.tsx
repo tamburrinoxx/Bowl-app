@@ -15,7 +15,11 @@ interface SidePot {
   payout_ratio: number;
   allow_multiple: boolean;
   sort_order: number;
+  participant: string | null;
 }
+
+// Pot types a team can play on its Baker games. Brackets are drawn per bowler.
+const TEAM_OK = new Set(["high_game", "high_series", "eliminator"]);
 
 const POT_TYPES = [
   { value: "brackets", label: "Brackets", multiple: true, defaultName: "Brackets" },
@@ -35,6 +39,8 @@ export default function SidePotsPanel({ tournamentId }: { tournamentId: string }
   const [name, setName] = useState("Brackets");
   const [buyIn, setBuyIn] = useState("5");
   const [scoring, setScoring] = useState("handicap");
+  const [participant, setParticipant] = useState<"bowler" | "team">("bowler");
+  const team = participant === "team" && TEAM_OK.has(potType);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [isError, setIsError] = useState(false);
@@ -73,7 +79,13 @@ export default function SidePotsPanel({ tournamentId }: { tournamentId: string }
   function pickType(value: string) {
     setPotType(value);
     const def = POT_TYPES.find((t) => t.value === value);
-    if (def) setName(def.defaultName);
+    if (def) setName(participant === "team" && TEAM_OK.has(value) ? `Baker ${def.defaultName}` : def.defaultName);
+  }
+
+  function pickParticipant(value: "bowler" | "team") {
+    setParticipant(value);
+    const def = POT_TYPES.find((t) => t.value === potType);
+    if (def) setName(value === "team" && TEAM_OK.has(potType) ? `Baker ${def.defaultName}` : def.defaultName);
   }
 
   async function addPot() {
@@ -89,7 +101,8 @@ export default function SidePotsPanel({ tournamentId }: { tournamentId: string }
       pot_type: potType,
       buy_in: Number(buyIn) || 5,
       scoring,
-      allow_multiple: def?.multiple ?? false,
+      participant: team ? "team" : "bowler",
+      allow_multiple: team ? false : (def?.multiple ?? false),
       sort_order: pots.length,
     });
 
@@ -134,12 +147,13 @@ export default function SidePotsPanel({ tournamentId }: { tournamentId: string }
                   <p className="text-ink text-sm font-medium">{p.name}</p>
                   <p className="text-ink-soft text-xs">
                     {formatMoney(Number(p.buy_in))} · {p.scoring}
+                    {p.participant === "team" ? " · teams, Baker games" : ""}
                     {p.allow_multiple ? " · multiple allowed" : ""}
                   </p>
                 </div>
                 <div className="flex items-center gap-4">
                   <div className="text-right">
-                    <p className="font-score text-accent text-lg">
+                    <p className="font-score text-money text-lg">
                       {formatMoney(sold * Number(p.buy_in))}
                     </p>
                     <p className="text-ink-soft text-xs">{sold} sold</p>
@@ -172,6 +186,20 @@ export default function SidePotsPanel({ tournamentId }: { tournamentId: string }
             ))}
           </select>
         </label>
+
+        {TEAM_OK.has(potType) && (
+          <label className="block">
+            <span className="text-ink-soft mb-1.5 block text-xs font-medium">Who plays</span>
+            <select
+              value={participant}
+              onChange={(e) => pickParticipant(e.target.value as "bowler" | "team")}
+              className="glass-input px-4 py-2.5 text-ink"
+            >
+              <option value="bowler">Each bowler</option>
+              <option value="team">Each team (Baker games)</option>
+            </select>
+          </label>
+        )}
 
         <label className="block">
           <span className="text-ink-soft mb-1.5 block text-xs font-medium">Name</span>

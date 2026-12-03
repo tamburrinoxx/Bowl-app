@@ -99,7 +99,7 @@ export default function BakerPanel({
       <button
         onClick={saveAll}
         disabled={busy}
-        className="mt-3 rounded bg-[#B6FF2E] px-4 py-2 font-bold text-black disabled:opacity-40"
+        className="mt-3 rounded bg-accent px-4 py-2 font-bold text-black disabled:opacity-40"
       >
         Save Baker scores
       </button>

@@ -184,7 +184,7 @@ export default function PayoutsPanel({
       {rows.length > 0 && (
         <>
           <div className="overflow-x-auto rounded-2xl bg-white/5">
-            <table className="w-full text-sm">
+            <table className="zebra w-full text-sm">
               <thead>
                 <tr className="text-ink-soft text-left text-xs uppercase">
                   <th className="px-4 py-3">Place</th>

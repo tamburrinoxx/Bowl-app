@@ -84,3 +84,36 @@ export function nextOpenLane(
   }
   return null;
 }
+
+export interface LaneMovement {
+  laneStart: number;
+  laneCount: number;
+  /** Lanes moved after each game; 0 means everyone stays put. */
+  move: number;
+  /** "none" | "shift" (everyone the same way) | "split" (odd pairs down, even pairs up). */
+  style: string;
+}
+
+/**
+ * Which lane an entry is on for a given game, from the lane it started on
+ * and the tournament's movement rule. Game 1 is the starting lane; each game
+ * after that moves `move` lanes, wrapping around within the house's lanes.
+ */
+export function laneForGame(startLane: number | null, game: number, m: LaneMovement): number | null {
+  if (startLane == null) return null;
+  const n = Math.max(1, Math.floor(m.laneCount || 0));
+  const first = Math.max(1, Math.floor(m.laneStart || 1));
+  const steps = Math.max(0, game - 1);
+  if (!m.move || m.style === "none" || steps === 0 || startLane < first || startLane >= first + n) {
+    return startLane;
+  }
+  const offset = startLane - first;
+  let dir = 1;
+  if (m.style === "split") {
+    // Pairs are (1,2), (3,4)…: odd-numbered pairs move down, even move up.
+    const pairNumber = Math.floor(offset / 2) + 1;
+    dir = pairNumber % 2 === 1 ? -1 : 1;
+  }
+  const moved = (((offset + dir * m.move * steps) % n) + n) % n;
+  return first + moved;
+}

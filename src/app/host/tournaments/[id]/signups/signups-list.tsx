@@ -88,7 +88,7 @@ export default function SignupsList({
             <p className="truncate font-semibold">
               {s.team_name}
               {s.scratch_division && (
-                <span className="ml-2 rounded bg-[#B6FF2E] px-1.5 py-0.5 text-[10px] font-bold text-black">
+                <span className="ml-2 rounded bg-accent px-1.5 py-0.5 text-[10px] font-bold text-black">
                   SCRATCH
                 </span>
               )}

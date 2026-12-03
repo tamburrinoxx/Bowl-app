@@ -12,7 +12,7 @@ type Standing = {
   squad_label: string | null;
 };
 
-type Pot = { id: string; name: string; pot_type: string; scoring: string };
+type Pot = { id: string; name: string; pot_type: string; scoring: string; participant: string | null };
 type Line = { pos: number; left: string; sub?: string; right: number };
 
 export default function TvBoard({ tournamentId }: { tournamentId: string }) {
@@ -48,7 +48,7 @@ export default function TvBoard({ tournamentId }: { tournamentId: string }) {
 
     const { data: po } = await supabase
       .from("side_pots")
-      .select("id,name,pot_type,scoring")
+      .select("id,name,pot_type,scoring,participant")
       .eq("tournament_id", tournamentId)
       .in("pot_type", ["high_game", "high_series"]);
     const potList = (po ?? []) as Pot[];
@@ -61,10 +61,10 @@ export default function TvBoard({ tournamentId }: { tournamentId: string }) {
       return;
     }
 
-    const [{ data: pe }, { data: eb }, { data: gm }] = await Promise.all([
+    const [{ data: pe }, { data: eb }, { data: gm }, { data: bk }, { data: en }] = await Promise.all([
       supabase
         .from("side_pot_entries")
-        .select("side_pot_id,entry_id")
+        .select("side_pot_id,entry_id,bowler_slot")
         .in("side_pot_id", potList.map((p) => p.id)),
       supabase
         .from("entry_bowlers")
@@ -74,7 +74,30 @@ export default function TvBoard({ tournamentId }: { tournamentId: string }) {
         .from("games")
         .select("entry_id,bowler_slot,scratch_score")
         .in("entry_id", ids),
+      supabase
+        .from("baker_games")
+        .select("entry_id,score")
+        .in("entry_id", ids),
+      supabase
+        .from("entries")
+        .select("id,locked_handicap")
+        .in("id", ids),
     ]);
+
+    // Team pots are played on the Baker games: one line per team.
+    const bakerOf = new Map<string, number[]>();
+    for (const g of (bk ?? []) as { entry_id: string; score: number }[]) {
+      const arr = bakerOf.get(g.entry_id) ?? [];
+      arr.push(Number(g.score));
+      bakerOf.set(g.entry_id, arr);
+    }
+    // A Baker game gets a third of the team's three-game handicap.
+    const teamHcp = new Map(
+      ((en ?? []) as { id: string; locked_handicap: number | null }[]).map((e) => [
+        e.id,
+        Math.round(Number(e.locked_handicap ?? 0) / 3),
+      ]),
+    );
 
     const teamOf = new Map(rows.map((r) => [r.entry_id, r.entry_name]));
     const nameOf = new Map<string, string>();
@@ -106,26 +129,30 @@ export default function TvBoard({ tournamentId }: { tournamentId: string }) {
     const squadNames = [...new Set(rows.map((r) => r.squad_label ?? "No squad"))];
 
     const boards: Record<string, Line[]> = {};
+    const buys = (pe ?? []) as { side_pot_id: string; entry_id: string; bowler_slot: number | null }[];
     for (const p of potList) {
+      const mine = buys.filter((x) => x.side_pot_id === p.id);
+      const isTeam = p.participant === "team";
+      // Only the bowlers (or teams) who actually bought in, not their teammates.
       const inPot = new Set(
-        ((pe ?? []) as { side_pot_id: string; entry_id: string }[])
-          .filter((x) => x.side_pot_id === p.id)
-          .map((x) => x.entry_id)
+        mine.map((x) => (isTeam ? x.entry_id : `${x.entry_id}:${x.bowler_slot ?? 1}`)),
       );
       for (const sq of squadNames) {
         const out: { name: string; team: string; score: number }[] = [];
-        for (const [k, scores] of scoresOf) {
-          const entryId = k.slice(0, k.lastIndexOf(":"));
-          if (!inPot.has(entryId) || !scores.length) continue;
+        const lines: [string, string, number[], number][] = isTeam
+          ? [...bakerOf].map(([entryId, sc]) => [entryId, entryId, sc, teamHcp.get(entryId) ?? 0])
+          : [...scoresOf].map(([k, sc]) => [k, k.slice(0, k.lastIndexOf(":")), sc, hcpOf.get(k) ?? 0]);
+        for (const [k, entryId, scores, hcp] of lines) {
+          if (!inPot.has(k) || !scores.length) continue;
           if ((squadOf.get(entryId) ?? "No squad") !== sq) continue;
-          const h = p.scoring === "handicap" ? hcpOf.get(k) ?? 0 : 0;
+          const h = p.scoring === "handicap" ? hcp : 0;
           const score =
             p.pot_type === "high_game"
               ? Math.max(...scores.map((s) => s + h))
               : scores.reduce((a, b) => a + b, 0) + h * scores.length;
           out.push({
-            name: nameOf.get(k) ?? "Bowler",
-            team: teamOf.get(entryId) ?? "",
+            name: isTeam ? (teamOf.get(entryId) ?? "Team") : (nameOf.get(k) ?? "Bowler"),
+            team: isTeam ? "Baker" : (teamOf.get(entryId) ?? ""),
             score,
           });
         }
@@ -169,7 +196,7 @@ export default function TvBoard({ tournamentId }: { tournamentId: string }) {
     .map((r, i) => ({ pos: i + 1, left: r.entry_name, right: r.scratch_total + r.baker_total }));
 
   return (
-    <main className="flex h-screen flex-col bg-black p-6 text-white print:h-auto print:bg-white print:text-black">
+    <main data-theme="dark" className="flex h-screen flex-col bg-black p-6 text-white print:h-auto print:bg-white print:text-black">
       <header className="mb-4 flex items-baseline justify-between">
         <h1 className="font-display text-4xl">{title}</h1>
         <span className="text-xs uppercase tracking-[0.3em] opacity-50 print:hidden">

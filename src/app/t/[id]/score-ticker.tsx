@@ -9,7 +9,7 @@ export default function ScoreTicker({
   const loop = [...rows, ...rows];
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-white/10 bg-[#1f2329]/95 backdrop-blur">
+    <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-white/10 bg-canvas-alt/95 backdrop-blur">
       <div
         className="flex gap-8 whitespace-nowrap py-2"
         style={{ width: "max-content", animation: `pf-ticker ${Math.max(45, rows.length * 9)}s linear infinite` }}

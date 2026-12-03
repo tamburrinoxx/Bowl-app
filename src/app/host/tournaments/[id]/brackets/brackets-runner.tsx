@@ -6,6 +6,7 @@ import { buildGroups, bracketPayout } from "@/lib/bracketPots";
 import { generateBracket, type SeededEntry } from "@/lib/brackets";
 import { formatMoney } from "@/lib/payouts";
 import { BracketTree } from "@/components/bracket-tree";
+import { squadPill } from "@/lib/squadColors";
 
 interface Pot {
   id: string;
@@ -393,13 +394,14 @@ export default function BracketsRunner({
     <div>
       {squads.length > 1 && (
         <div className="mb-3 flex flex-wrap gap-2">
-          {squads.map((q) => (
+          {squads.map((q, i) => (
             <button
               key={q.id}
               type="button"
               onClick={() => setSquadId(q.id)}
+              style={squadPill(i, squadId === q.id)}
               className={`rounded-full px-3 py-1.5 text-sm ${
-                squadId === q.id ? "bg-[#B6FF2E] font-bold text-black" : "bg-white/10"
+                squadId === q.id ? "bg-accent font-bold text-black" : "bg-white/10"
               }`}
             >
               {q.label}
@@ -409,7 +411,7 @@ export default function BracketsRunner({
             type="button"
             onClick={() => setSquadId("all")}
             className={`rounded-full px-3 py-1.5 text-sm ${
-              squadId === "all" ? "bg-[#B6FF2E] font-bold text-black" : "bg-white/10"
+              squadId === "all" ? "bg-accent font-bold text-black" : "bg-white/10"
             }`}
           >
             All squads
@@ -737,7 +739,7 @@ function PayoutRecap({
     <div className="glass-panel mb-6">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
         <p className="font-display text-ink text-lg">Who&apos;s winning</p>
-        <p className="font-score text-accent text-xs">{formatMoney(paidOut)} decided</p>
+        <p className="font-score text-money text-xs">{formatMoney(paidOut)} decided</p>
       </div>
 
       <div className="space-y-1.5">
@@ -759,7 +761,7 @@ function PayoutRecap({
               )}
             </span>
             <span className="shrink-0 text-right">
-              <span className={`font-score block text-base leading-none ${r.won > 0 ? "text-accent" : "text-ink-soft"}`}>
+              <span className={`font-score block text-base leading-none ${r.won > 0 ? "text-money" : "text-ink-soft"}`}>
                 {r.won > 0 ? formatMoney(r.won) : "—"}
               </span>
               {r.potential > 0 && (

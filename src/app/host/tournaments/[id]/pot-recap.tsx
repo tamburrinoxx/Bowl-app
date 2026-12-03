@@ -7,8 +7,6 @@ import {
   highGameWins,
   highSeriesWins,
   eliminatorWins,
-  expandToBowlers,
-  expandScores,
   bracketWins,
   rollUp,
   type Buyer,
@@ -19,9 +17,11 @@ import {
 export default function PotRecap({
   tournamentId,
   gamesPerSquad,
+  bakerGames,
 }: {
   tournamentId: string;
   gamesPerSquad: number;
+  bakerGames: number;
 }) {
   const supabase = createClient();
   const [wins, setWins] = useState<PotWin[]>([]);
@@ -31,7 +31,7 @@ export default function PotRecap({
   const load = useCallback(async () => {
     const { data: potData } = await supabase
       .from("side_pots")
-      .select("id, name, pot_type, buy_in, scoring, payout_ratio, bracket_size, per_bowler")
+      .select("id, name, pot_type, buy_in, scoring, payout_ratio, bracket_size, participant")
       .eq("tournament_id", tournamentId)
       .order("sort_order");
 
@@ -43,7 +43,7 @@ export default function PotRecap({
 
     const { data: buyData } = await supabase
       .from("side_pot_entries")
-      .select("side_pot_id, entry_id, quantity")
+      .select("side_pot_id, entry_id, bowler_slot, quantity")
       .in("side_pot_id", pots.map((p) => p.id));
     const buys = (buyData as BuyRow[]) ?? [];
 
@@ -51,51 +51,49 @@ export default function PotRecap({
       .from("entries")
       .select("id, entry_name, locked_handicap")
       .eq("tournament_id", tournamentId);
+    const entries = (entryData as EntryRow[]) ?? [];
+    const ids = entries.length ? entries.map((e) => e.id) : ["none"];
 
+    const [{ data: bowlerData }, { data: gameData }, { data: bakerData }, { data: matchData }] =
+      await Promise.all([
+        supabase.from("entry_bowlers").select("entry_id, position, name, handicap").in("entry_id", ids),
+        supabase.from("games").select("entry_id, bowler_slot, game_number, scratch_score").in("entry_id", ids),
+        supabase.from("baker_games").select("entry_id, game_number, score").in("entry_id", ids),
+        supabase
+          .from("tournament_matches")
+          .select("side_pot_id, bracket_group, round_number, entry_a, entry_b, winner_entry_id, status")
+          .eq("tournament_id", tournamentId)
+          .not("side_pot_id", "is", null),
+      ]);
+
+    // Same identities the pot tables and brackets use: a bowler is
+    // "entry:slot" with their own handicap; a team pot plays the Baker games
+    // as "T:entry" with a third of the team handicap.
     const names: Record<string, string> = {};
     const hdcp: Record<string, number> = {};
-    for (const e of (entryData as EntryRow[]) ?? []) {
-      names[e.id] = e.entry_name;
-      hdcp[e.id] = e.locked_handicap ?? 0;
+    for (const e of entries) {
+      names[`T:${e.id}`] = e.entry_name;
+      hdcp[`T:${e.id}`] = Math.round(Number(e.locked_handicap ?? 0) / 3);
     }
+    for (const b of (bowlerData as BowlerRow[]) ?? []) {
+      const k = `${b.entry_id}:${b.position}`;
+      names[k] = b.name ?? `Bowler ${b.position}`;
+      hdcp[k] = Number(b.handicap ?? 0);
+    }
+    const teamName = (entryId: string) => names[`T:${entryId}`] ?? "-";
 
-    const ids = Object.keys(names);
-
-    const { data: linkData } = await supabase
-      .from("entry_bowlers")
-      .select("entry_id, bowler_slot, bowler_id, name, handicap")
-      .in("entry_id", ids.length ? ids : ["none"]);
-    const bowlerLinks = (linkData as {
-      entry_id: string; bowler_slot: number | null; bowler_id: string | null;
-      name: string | null; handicap: number | null;
-    }[] ?? []).map((l) => ({
-      entry_id: l.entry_id,
-      bowler_slot: l.bowler_slot,
-      bowler_id: l.bowler_id,
-      name: l.name ?? names[l.entry_id] ?? "-",
-      handicap: l.handicap,
-    }));
-
-    const { data: bowlerScoreData } = await supabase
-      .from("games")
-      .select("entry_id, bowler_slot, bowler_id, game_number, scratch_score")
-      .in("entry_id", ids.length ? ids : ["none"]);
-    const bowlerGames = (bowlerScoreData as {
-      entry_id: string; bowler_slot: number | null; bowler_id: string | null;
-      game_number: number; scratch_score: number;
-    }[]) ?? [];
-
-    const { data: scoreData } = await supabase
-      .from("games")
-      .select("entry_id, game_number, scratch_score")
-      .in("entry_id", ids.length ? ids : ["none"]);
-    const scores = (scoreData as GameScore[]) ?? [];
-
-    const { data: matchData } = await supabase
-      .from("tournament_matches")
-      .select("side_pot_id, bracket_group, round_number, entry_a, entry_b, winner_entry_id, status")
-      .eq("tournament_id", tournamentId)
-      .not("side_pot_id", "is", null);
+    const scores: GameScore[] = [
+      ...((gameData as GameRow[]) ?? []).map((g) => ({
+        entry_id: `${g.entry_id}:${g.bowler_slot ?? 1}`,
+        game_number: g.game_number,
+        scratch_score: g.scratch_score,
+      })),
+      ...((bakerData as { entry_id: string; game_number: number; score: number }[]) ?? []).map((g) => ({
+        entry_id: `T:${g.entry_id}`,
+        game_number: g.game_number,
+        scratch_score: g.score,
+      })),
+    ];
 
     const allWins: PotWin[] = [];
     const stillOpen: string[] = [];
@@ -103,27 +101,29 @@ export default function PotRecap({
     for (const pot of pots) {
       const buyers: Buyer[] = buys
         .filter((b) => b.side_pot_id === pot.id)
-        .map((b) => ({
-          entryId: b.entry_id,
-          name: names[b.entry_id] ?? "-",
-          handicap: hdcp[b.entry_id] ?? 0,
-          quantity: b.quantity,
-        }));
+        .map((b) => {
+          const key = pot.participant === "team" ? `T:${b.entry_id}` : `${b.entry_id}:${b.bowler_slot ?? 1}`;
+          return {
+            entryId: key,
+            name: names[key] ?? teamName(b.entry_id),
+            handicap: hdcp[key] ?? 0,
+            quantity: b.quantity,
+          };
+        });
 
       if (!buyers.length) continue;
       const hc = pot.scoring === "handicap";
       const fee = Number(pot.buy_in);
+      // Team pots are played on the Baker games, bowler pots on the individual games.
+      const games = pot.participant === "team" ? Math.max(1, bakerGames) : gamesPerSquad;
       let potWins: PotWin[] = [];
 
-      const useBuyers = pot.per_bowler ? expandToBowlers(buyers, bowlerLinks) : buyers;
-      const useScores = pot.per_bowler ? expandScores(bowlerGames) : scores;
-
       if (pot.pot_type === "high_game") {
-        potWins = highGameWins(useBuyers, useScores, fee, gamesPerSquad, hc);
+        potWins = highGameWins(buyers, scores, fee, games, hc);
       } else if (pot.pot_type === "high_series") {
         potWins = highSeriesWins(buyers, scores, fee, pot.payout_ratio, hc);
       } else if (pot.pot_type === "eliminator") {
-        potWins = eliminatorWins(useBuyers, useScores, fee, gamesPerSquad, hc);
+        potWins = eliminatorWins(buyers, scores, fee, games, hc);
       } else if (pot.pot_type === "brackets") {
         const mine = (matchData ?? []).filter((m: MatchRow) => m.side_pot_id === pot.id);
         potWins = bracketWins(mine, names, fee, pot.bracket_size || 8);
@@ -136,7 +136,7 @@ export default function PotRecap({
     setWins(allWins);
     setOpenPots(stillOpen);
     setLoading(false);
-  }, [supabase, tournamentId, gamesPerSquad]);
+  }, [supabase, tournamentId, gamesPerSquad, bakerGames]);
 
   useEffect(() => {
     load();
@@ -165,7 +165,7 @@ export default function PotRecap({
         <p className="text-ink-soft text-xs font-medium uppercase tracking-wide">
           {rows.length} to pay
         </p>
-        <p className="font-score text-accent text-lg">{formatMoney(owed)} total</p>
+        <p className="font-score text-money text-lg">{formatMoney(owed)} total</p>
       </div>
 
       <div className="space-y-2">
@@ -173,7 +173,7 @@ export default function PotRecap({
           <div key={r.entryId} className="rounded-2xl bg-white/5 px-4 py-3">
             <div className="flex items-baseline justify-between gap-3">
               <span className="text-ink font-medium">{r.name}</span>
-              <span className="font-score text-accent text-lg">
+              <span className="font-score text-money text-lg">
                 {formatMoney(r.amount)}
               </span>
             </div>
@@ -193,13 +193,28 @@ interface PotRow {
   scoring: string;
   payout_ratio: number;
   bracket_size: number;
-  per_bowler: boolean | null;
+  participant: string | null;
 }
 
 interface BuyRow {
   side_pot_id: string;
   entry_id: string;
+  bowler_slot: number | null;
   quantity: number;
+}
+
+interface BowlerRow {
+  entry_id: string;
+  position: number;
+  name: string | null;
+  handicap: number | null;
+}
+
+interface GameRow {
+  entry_id: string;
+  bowler_slot: number | null;
+  game_number: number;
+  scratch_score: number;
 }
 
 interface EntryRow {

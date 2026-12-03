@@ -55,6 +55,12 @@ export default async function RosterPage({
       >
         Back to tournament
       </Link>
+      <Link
+        href={`/host/tournaments/${id}/recap`}
+        className="ml-4 text-sm underline opacity-80"
+      >
+        Side action recap — check what everyone is in
+      </Link>
       <h1 className="font-display mt-3 text-3xl">
         {tournament?.name} — Roster
       </h1>

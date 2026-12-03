@@ -304,7 +304,7 @@ function YouBar({
       <p className="text-ink mt-3 text-sm">
         {inMoney ? (
           <>
-            In the money for <span className="font-score text-accent">{formatMoney(pay)}</span>
+            In the money for <span className="font-score text-money">{formatMoney(pay)}</span>
             {toNext > 0 && <span className="text-ink-soft"> · {toNext} pins off the spot above</span>}
           </>
         ) : toCash > 0 ? (
@@ -358,7 +358,7 @@ function YouBarMobile({ row, index, rows, cashLine, payFor }: {
       </div>
       <p className="text-ink mt-3 text-[13px]">
         {inMoney ? (
-          <>In the money for <span className="font-score text-accent">{formatMoney(pay)}</span></>
+          <>In the money for <span className="font-score text-money">{formatMoney(pay)}</span></>
         ) : toCash > 0 ? (
           <><span className="font-score text-accent">{toCash}</span> pins out of the money</>
         ) : (

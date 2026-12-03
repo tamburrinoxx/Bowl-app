@@ -21,6 +21,11 @@ import ScoreEntryPanel from "./score-entry-panel";
 import TeamEntryPanel from "./team-entry-panel";
 import Reorderable from "./reorderable";
 import StatusSwitch from "./status-switch";
+import TestCopyPanel from "./test-copy-panel";
+import LaneMoveSetting from "./lane-move-setting";
+import SideActionSignupSwitch from "./side-action-signup-switch";
+import FlyerPanel from "./flyer-panel";
+import { squadPill } from "@/lib/squadColors";
 
 export default async function HostTournamentPage({
   params,
@@ -143,16 +148,31 @@ export default async function HostTournamentPage({
           <div className="mb-6 flex flex-wrap gap-2">
             <a href={`/host/tournaments/${id}`}
               className={`squad-tab rounded-full px-4 py-1.5 text-sm font-bold ${
-                !activeSquad ? "bg-[#B6FF2E] text-black" : "border border-white/20 text-white/70"
+                !activeSquad ? "bg-accent text-black" : "border border-white/20 text-white/70"
               }`}>All</a>
-            {(squads ?? []).map((sq) => (
+            {(squads ?? []).map((sq, i) => (
               <a key={sq.id} href={`/host/tournaments/${id}?squad=${sq.id}`}
+                style={squadPill(i, activeSquad === sq.id)}
                 className={`squad-tab rounded-full px-4 py-1.5 text-sm font-bold ${
-                  activeSquad === sq.id ? "bg-[#B6FF2E] text-black" : "border border-white/20 text-white/70"
+                  activeSquad === sq.id ? "bg-accent text-black" : "border border-white/20 text-white/70"
                 }`}>{sq.label}</a>
             ))}
           </div>
         )}
+
+        {/* Add Entry is pinned first, above the sections that can be dragged
+            into a custom order, so it's always the first thing on the page. */}
+        <CollapseSection title="Add Entry">
+          <AddEntryPanel
+            tournamentId={tournament.id}
+            eventType={tournament.event_type}
+            handicapBase={tournament.handicap_base}
+            handicapPercent={tournament.handicap_percent}
+            entrySize={tournament.entry_size ?? 1}
+            squads={squads ?? []}
+            activeSquad={activeSquad}
+          />
+        </CollapseSection>
 
         <Reorderable storageKey={`host-sections-${tournament.id}`}>
         <CollapseSection key="status" title="Status" id="status">
@@ -160,12 +180,16 @@ export default async function HostTournamentPage({
           <TickerSwitch tournamentId={tournament.id} showTicker={tournament.show_ticker ?? true} />
         </CollapseSection>
 
+        <CollapseSection key="practice" title={tournament.is_private ? "Practice copy" : "Practice run"}>
+          <TestCopyPanel tournamentId={tournament.id} isPractice={!!tournament.is_private} />
+        </CollapseSection>
+
 
         {tournament.is_ryder && (
           <CollapseSection key="ryder" title="Ryder Cup">
             <Link
               href={`/host/tournaments/${tournament.id}/ryder`}
-              className="inline-block rounded bg-[#B6FF2E] px-4 py-2 font-bold text-black"
+              className="inline-block rounded bg-accent px-4 py-2 font-bold text-black"
             >
               Open Ryder Cup
             </Link>
@@ -176,7 +200,7 @@ export default async function HostTournamentPage({
           <div className="flex flex-col gap-3">
             <Link
               href={`/host/tournaments/${tournament.id}/signups`}
-              className="inline-block rounded bg-[#B6FF2E] px-4 py-2 text-center font-bold text-black"
+              className="inline-block rounded bg-accent px-4 py-2 text-center font-bold text-black"
             >
               View submitted teams
             </Link>
@@ -189,6 +213,11 @@ export default async function HostTournamentPage({
             <p className="text-xs opacity-60">
               Public signup link: /t/{tournament.id}/signup
             </p>
+            <FlyerPanel
+              tournamentId={tournament.id}
+              name={tournament.name}
+              flyerUrl={tournament.flyer_url}
+            />
           </div>
         </CollapseSection>
 
@@ -199,6 +228,11 @@ export default async function HostTournamentPage({
         )}
 
         <CollapseSection key="entries" title="Lanes &amp; Check-In" id="entries">
+          <LaneMoveSetting
+            tournamentId={tournament.id}
+            style={tournament.lane_move_style}
+            move={tournament.lane_move}
+          />
           <CheckInPanel
             tournamentId={tournament.id}
             entries={entries ?? []}
@@ -207,17 +241,6 @@ export default async function HostTournamentPage({
           />
         </CollapseSection>
 
-        <CollapseSection key="addentry" title="Add Entry">
-          <AddEntryPanel
-            tournamentId={tournament.id}
-            eventType={tournament.event_type}
-            handicapBase={tournament.handicap_base}
-            handicapPercent={tournament.handicap_percent}
-            entrySize={tournament.entry_size ?? 1}
-            squads={squads ?? []}
-            activeSquad={activeSquad}
-          />
-        </CollapseSection>
 
         <CollapseSection key="teamscores" title="Team Scores">
           <TeamEntryPanel
@@ -225,6 +248,12 @@ export default async function HostTournamentPage({
             entries={(entries ?? []) as never}
             gamesPerSquad={tournament.games_per_squad ?? 3}
             bakerGames={tournament.baker_games ?? 6}
+            movement={{
+              laneStart: tournament.lane_start ?? 1,
+              laneCount: tournament.lane_count ?? 0,
+              move: tournament.lane_move ?? 0,
+              style: tournament.lane_move_style ?? "none",
+            }}
           />
         </CollapseSection>
 
@@ -247,6 +276,10 @@ export default async function HostTournamentPage({
               Run brackets →
             </Link>
           </div>
+          <SideActionSignupSwitch
+            tournamentId={tournament.id}
+            open={tournament.side_action_open ?? null}
+          />
           <SidePotsPanel tournamentId={tournament.id} />
         </section>
 
@@ -260,7 +293,7 @@ export default async function HostTournamentPage({
 
         <CollapseSection key="standings" title="Standings" id="standings">
           <div className="overflow-x-auto rounded-2xl bg-white/5">
-            <table className="w-full text-sm">
+            <table className="zebra w-full text-sm">
               <thead>
                 <tr className="text-left text-ink-soft uppercase text-xs">
                   <th className="px-4 py-3">Pos</th>
@@ -307,7 +340,7 @@ export default async function HostTournamentPage({
                     <td className="px-4 py-3 text-right font-score text-accent font-bold">
                       {row.handicap_total}
                     </td>
-                    <td className="px-4 py-3 text-right font-score text-ink">
+                    <td className={`px-4 py-3 text-right font-score ${payoutFor.has(i + 1) ? "text-money" : "text-ink-soft"}`}>
                       {payoutFor.has(i + 1) ? formatMoney(payoutFor.get(i + 1) ?? 0) : "—"}
                     </td>
                   </tr>
@@ -328,6 +361,7 @@ export default async function HostTournamentPage({
           <EliminatorPanel
             tournamentId={tournament.id}
             gamesPerSquad={tournament.games_per_squad}
+            bakerGames={tournament.baker_games ?? 0}
           />
         </CollapseSection>
 
@@ -337,6 +371,7 @@ export default async function HostTournamentPage({
             <PotRecap
               tournamentId={tournament.id}
               gamesPerSquad={tournament.games_per_squad}
+              bakerGames={tournament.baker_games ?? 0}
             />
           </div>
           <SideResultsPanel

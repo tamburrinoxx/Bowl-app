@@ -1,24 +1,99 @@
 @import "tailwindcss";
 
-:root {
-  --canvas: #1f2329;
-  --canvas-alt: #262b33;
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  /* Tailwind's white/black, which many screens use for faint overlays and
+     text. Light mode swaps them so those screens follow without edits. */
+  --color-white: #fff;
+  --color-black: #000;
+  --input-well: rgba(0, 0, 0, 0.3);
+  --input-well-focus: rgba(0, 0, 0, 0.4);
+  --input-border: rgba(255, 255, 255, 0.18);
+  --zebra: rgba(255, 255, 255, 0.045);
+  --zebra-hover: rgba(255, 255, 255, 0.07);
+  --disabled-bg: #2a2f37;
+  --disabled-ink: #6b7480;
+  --disabled-border: #3a404a;
+  --glow-1: rgba(182, 255, 46, 0.10);
+  --glow-2: rgba(182, 255, 46, 0.06);
+  --boards: rgba(255, 255, 255, 0.028);
+  --boards-accent: rgba(182, 255, 46, 0.05);
+  --panel-shadow: 0 10px 36px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  /* Layers step up in brightness so each reads apart at a glance:
+     page (darkest) -> panel -> card -> input well (recessed, darker). */
+  --canvas: #15181d;
+  --canvas-alt: #1c2027;
   --ink: #f4f6f8;
-  --ink-soft: #8b95a1;
-  --glass: rgba(38, 43, 51, 0.72);
-  --glass-border: rgba(255, 255, 255, 0.08);
+  --ink-soft: #a4aebb;
+  --glass: rgba(42, 48, 58, 0.94);
+  --glass-border: rgba(255, 255, 255, 0.13);
   --accent: #b6ff2e;
   --accent-soft: rgba(182, 255, 46, 0.14);
   --on-accent: #1f2329;
   --flame: #ff7a1a;
   --flame-soft: rgba(255, 122, 26, 0.16);
   --on-flame: #1f2329;
+  /* Squad colors, in start-time order: A, B, C, D. */
+  --squad-1: #5aa9ff;
+  --squad-2: #c38bff;
+  --squad-3: #2fd3bd;
+  --squad-4: #ff7d93;
+  /* Team-level things (team rows, team pots), kept apart from individual
+     bowlers and from the squad colors. */
+  --team: #f2b33d;
+  --team-soft: rgba(242, 179, 61, 0.13);
+  /* Money owed, won and paid: a calm green, kept apart from the lime accent. */
+  --money: #4ade80;
   --success: #34c759;
   --warning: #ff9f0a;
   --danger: #ff453a;
 
   --background: var(--canvas);
   --foreground: var(--ink);
+}
+
+/* Light mode: same layering, inverted. Lime is unreadable as text on white,
+   so the accent becomes a deep green; squad and status colors deepen too. */
+[data-theme="light"] {
+  color-scheme: light;
+  --color-white: #15181d;
+  --color-black: #ffffff;
+  --canvas: #e9edf2;
+  --canvas-alt: #f8f9fb;
+  --ink: #15181d;
+  --ink-soft: #566170;
+  --glass: rgba(255, 255, 255, 0.97);
+  --glass-border: rgba(21, 24, 29, 0.28);
+  --accent: #3b7a0a;
+  --accent-soft: rgba(59, 122, 10, 0.12);
+  --on-accent: #ffffff;
+  --flame: #e2620a;
+  --flame-soft: rgba(226, 98, 10, 0.12);
+  --on-flame: #ffffff;
+  --squad-1: #1b66c9;
+  --squad-2: #7c3ac4;
+  --squad-3: #0b8574;
+  --squad-4: #c92a52;
+  --team: #b45309;
+  --team-soft: rgba(217, 119, 6, 0.12);
+  --money: #15803d;
+  --success: #15803d;
+  --warning: #c2410c;
+  --danger: #dc2626;
+  --input-well: #ffffff;
+  --input-well-focus: #ffffff;
+  --input-border: rgba(21, 24, 29, 0.45);
+  --zebra: rgba(21, 24, 29, 0.035);
+  --zebra-hover: rgba(21, 24, 29, 0.06);
+  --disabled-bg: #e2e6eb;
+  --disabled-ink: #98a1ac;
+  --disabled-border: #d3d8de;
+  --glow-1: rgba(59, 122, 10, 0.07);
+  --glow-2: rgba(59, 122, 10, 0.04);
+  --boards: rgba(21, 24, 29, 0.03);
+  --boards-accent: rgba(59, 122, 10, 0.06);
+  --panel-shadow: 0 6px 24px rgba(21, 24, 29, 0.08), 0 1px 2px rgba(21, 24, 29, 0.06);
 }
 
 @theme inline {
@@ -35,6 +110,9 @@
   --color-flame: var(--flame);
   --color-flame-soft: var(--flame-soft);
   --color-on-flame: var(--on-flame);
+  --color-money: var(--money);
+  --color-team: var(--team);
+  --color-team-soft: var(--team-soft);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
@@ -60,19 +138,19 @@ body {
      the background borrows that instead of a generic gradient. Kept far below
      text contrast so it reads as texture, not pattern. */
   background-image:
-    radial-gradient(circle at 15% 8%, rgba(182, 255, 46, 0.10), transparent 42%),
-    radial-gradient(circle at 85% 92%, rgba(182, 255, 46, 0.06), transparent 42%),
+    radial-gradient(circle at 15% 8%, var(--glow-1), transparent 42%),
+    radial-gradient(circle at 85% 92%, var(--glow-2), transparent 42%),
     repeating-linear-gradient(
       90deg,
-      rgba(255, 255, 255, 0.028) 0px,
-      rgba(255, 255, 255, 0.028) 1px,
+      var(--boards) 0px,
+      var(--boards) 1px,
       transparent 1px,
       transparent 34px
     ),
     repeating-linear-gradient(
       90deg,
-      rgba(182, 255, 46, 0.05) 0px,
-      rgba(182, 255, 46, 0.05) 1px,
+      var(--boards-accent) 0px,
+      var(--boards-accent) 1px,
       transparent 1px,
       transparent 238px
     );
@@ -99,7 +177,7 @@ body {
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   border: 1px solid var(--glass-border);
   border-radius: 28px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--panel-shadow);
   padding: 1.25rem;
 }
 
@@ -110,15 +188,16 @@ body {
 .glass-panel.p-0 { padding: 0; }
 
 .glass-input {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  /* Recessed: darker than the card it sits on, so fields stand out. */
+  background: var(--input-well);
+  border: 1px solid var(--input-border);
   border-radius: 16px;
   color: var(--ink);
   transition: all 0.2s ease;
 }
 
 .glass-input:focus {
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--input-well-focus);
   border-color: var(--accent);
   box-shadow: 0 0 0 4px var(--accent-soft);
   outline: none;
@@ -176,17 +255,133 @@ body {
   width: 1.6rem;
   height: 1.6rem;
   border-radius: 9999px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
+  border: 2px solid color-mix(in srgb, var(--ink) 30%, transparent);
   background: transparent;
   cursor: pointer;
   vertical-align: middle;
   transition: all 0.12s ease;
 }
 .pin-checks input[type="checkbox"]:hover {
-  border-color: rgba(255, 255, 255, 0.65);
+  border-color: color-mix(in srgb, var(--ink) 65%, transparent);
 }
 .pin-checks input[type="checkbox"]:checked {
-  background: #b6ff2e;
-  border-color: #b6ff2e;
-  box-shadow: 0 0 10px rgba(182, 255, 46, 0.55);
+  /* Filled with a checkmark, so a ticked box reads as "in" at a glance. */
+  background: var(--accent) url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2016%2016%22%3E%3Cpath%20d%3D%22M3.5%208.5l3%203%206-7%22%20fill%3D%22none%22%20stroke%3D%22%2314180d%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E") center / 78% no-repeat;
+  border-color: var(--accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+[data-theme="light"] .pin-checks input[type="checkbox"]:checked {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2016%2016%22%3E%3Cpath%20d%3D%22M3.5%208.5l3%203%206-7%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E");
+}
+
+/* Compact grids (the roster): smaller tick boxes so rows stay short. */
+.pin-checks.compact input[type="checkbox"] {
+  width: 1.15rem;
+  height: 1.15rem;
+  border-width: 1.5px;
+}
+.pin-checks.compact input[type="checkbox"]:checked {
+  box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+/* Team rows: their tick boxes fill in the team color, not the lime used for
+   individual bowlers, so team items and bowler items read apart. */
+.pin-checks .team-row input[type="checkbox"]:checked {
+  /* A checkmark too, so a checked team item can't be mistaken for a bowler's dot. */
+  background: var(--team) url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2016%2016%22%3E%3Cpath%20d%3D%22M3.5%208.5l3%203%206-7%22%20fill%3D%22none%22%20stroke%3D%22%231a1206%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E") center / 78% no-repeat;
+  border-color: var(--team);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--team) 45%, transparent);
+}
+[data-theme="light"] .pin-checks .team-row input[type="checkbox"]:checked {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2016%2016%22%3E%3Cpath%20d%3D%22M3.5%208.5l3%203%206-7%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E");
+}
+.pin-checks .team-row input[type="checkbox"] {
+  border-color: color-mix(in srgb, var(--team) 70%, transparent);
+}
+.pin-checks.compact .team-row input[type="checkbox"] {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* Disabled buttons read as plainly off: flat grey, not a faded version of
+   their normal color (a dim lime button still looks pressable). Applies to
+   filled and outlined buttons; text-only buttons keep their own dimming. */
+button:disabled[class*="bg-"],
+a[aria-disabled="true"][class*="bg-"] {
+  background: var(--disabled-bg) !important;
+  color: var(--disabled-ink) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+  cursor: not-allowed;
+}
+button:disabled[class*="border-"]:not([class*="bg-"]) {
+  border-color: var(--disabled-border) !important;
+  color: var(--disabled-ink) !important;
+  opacity: 1 !important;
+  cursor: not-allowed;
+}
+
+/* Long tables: alternate row shading keeps the eye on the right line. */
+.zebra tbody tr:nth-child(even) {
+  background: var(--zebra);
+}
+.zebra tbody tr:hover {
+  background: var(--zebra-hover);
+}
+
+/* Light mode outlines. Screens draw edges with faint white lines meant for a
+   dark page; on white they need real, darker lines to separate things. */
+[data-theme="light"] :is([class^="border-white/"], [class*=" border-white/"], [class^="border-l-white/"], [class*=" border-l-white/"], [class^="border-t-white/"], [class*=" border-t-white/"], [class^="border-b-white/"], [class*=" border-b-white/"], [class^="border-r-white/"], [class*=" border-r-white/"]) {
+  border-color: rgba(21, 24, 29, 0.3);
+}
+/* The faintest dividers (table rows) stay lighter so tables don't turn into grids. */
+[data-theme="light"] :is([class^="border-white/5 "], [class*=" border-white/5 "], [class^="border-white/10"], [class*=" border-white/10"]) {
+  border-color: rgba(21, 24, 29, 0.18);
+}
+[data-theme="light"] :is([class^="ring-white/"], [class*=" ring-white/"]) {
+  --tw-ring-color: rgba(21, 24, 29, 0.35);
+}
+/* Grey pill buttons and tinted cards get a thin outline instead of floating.
+   Only real backgrounds count, not hover-only tints like the sidebar links. */
+[data-theme="light"] :is(button, a):is([class^="bg-white/"], [class*=" bg-white/"]):not([class*="border"]) {
+  box-shadow: inset 0 0 0 1px rgba(21, 24, 29, 0.28);
+}
+[data-theme="light"] div[class*="rounded"]:is([class^="bg-white/"], [class*=" bg-white/"], [class^="bg-black/"], [class*=" bg-black/"]):not([class*="border"]) {
+  box-shadow: inset 0 0 0 1px rgba(21, 24, 29, 0.2);
+}
+[data-theme="light"] .glass-panel {
+  border-color: rgba(21, 24, 29, 0.28);
+}
+
+/* Printing (e.g. the side action recap): plain paper, no app chrome, and
+   each team kept whole on one page. */
+@media print {
+  .no-print,
+  body > aside,
+  .bottom-nav,
+  nextjs-portal { display: none !important; }
+  body {
+    padding-left: 0 !important;
+    background: #fff !important;
+    color: #000 !important;
+    font-size: 11pt;
+  }
+  .glass-panel,
+  .recap-card {
+    background: #fff !important;
+    color: #000 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid #bbb !important;
+    border-radius: 8px !important;
+    break-inside: avoid;
+  }
+  .recap .text-ink, .recap .text-ink-soft { color: #333 !important; }
+  .recap .text-money { color: #0a7a2f !important; }
+  .recap .text-warning { color: #b45309 !important; }
+  .zebra tbody tr:nth-child(even) { background: #f3f3f3 !important; }
+  #by-pot { break-before: page; }
 }

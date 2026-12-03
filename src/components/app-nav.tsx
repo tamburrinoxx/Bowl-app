@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { createClient } from "@/lib/supabase/client";
+import ThemeToggle from "./theme-toggle";
 
 const SECTIONS = [
   { group: "Host", links: [
@@ -74,6 +75,7 @@ export default function AppNav() {
             ? [
                 { label: "Overview", href: `/host/tournaments/${tid}` },
                 { label: "Roster & side action", href: `/host/tournaments/${tid}/roster` },
+                { label: "Side action recap", href: `/host/tournaments/${tid}/recap` },
                 { label: "Team signups", href: `/host/tournaments/${tid}/signups` },
                 { label: "Brackets", href: `/host/tournaments/${tid}/brackets` },
                 { label: "TV board", href: `/t/${tid}/tv` },
@@ -95,7 +97,7 @@ export default function AppNav() {
 
   return (
     <>
-      <aside className="fixed left-0 top-0 z-50 hidden h-full w-56 flex-col border-r border-white/10 bg-[#1f2329] sm:flex">
+      <aside className="fixed left-0 top-0 z-50 hidden h-full w-56 flex-col border-r border-white/10 bg-canvas-alt sm:flex">
         <div className="px-5 py-5">
           <Link href="/profile"><Logo className="text-lg" /></Link>
         </div>
@@ -119,9 +121,12 @@ export default function AppNav() {
             </div>
           ))}
         </nav>
+        <div className="px-3 pb-4">
+          <ThemeToggle />
+        </div>
       </aside>
 
-      <nav className="bottom-nav fixed bottom-0 left-0 right-0 z-50 flex border-t border-white/10 bg-[#1f2329] pb-[env(safe-area-inset-bottom)] sm:hidden">
+      <nav className="bottom-nav fixed bottom-0 left-0 right-0 z-50 flex border-t border-white/10 bg-canvas-alt pb-[env(safe-area-inset-bottom)] sm:hidden">
         {MOBILE_QUICK.map((l) => {
           const active =
             l.href === "/t" ? pathname === "/t" : pathname.startsWith(l.href);
@@ -153,7 +158,7 @@ export default function AppNav() {
           onClick={() => setOpen(false)}
         >
           <div
-            className="ml-auto h-full w-72 max-w-[85vw] overflow-y-auto border-l border-white/10 bg-[#1f2329] p-6"
+            className="ml-auto h-full w-72 max-w-[85vw] overflow-y-auto border-l border-white/10 bg-canvas-alt p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-6 flex items-center justify-between">
@@ -187,6 +192,7 @@ export default function AppNav() {
                 </div>
               </div>
             ))}
+            <ThemeToggle className="mt-2" />
           </div>
         </div>
       )}

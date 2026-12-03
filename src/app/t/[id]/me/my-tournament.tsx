@@ -341,7 +341,7 @@ export default function MyTournament({
           </div>
           <div className="text-right">
             <p className="text-ink-soft text-xs uppercase tracking-wide">Winning now</p>
-            <p className="font-score text-accent text-3xl sm:text-4xl">{formatMoney(total)}</p>
+            <p className="font-score text-money text-3xl sm:text-4xl">{formatMoney(total)}</p>
           </div>
         </div>
 
@@ -395,7 +395,7 @@ export default function MyTournament({
                   {r.name}
                   <span className="text-ink-soft ml-2 text-xs">{r.detail}</span>
                 </span>
-                <span className={`font-score ${r.amount ? "text-accent" : "text-ink-soft"}`}>
+                <span className={`font-score ${r.amount ? "text-money" : "text-ink-soft"}`}>
                   {r.amount ? formatMoney(r.amount) : "—"}
                 </span>
               </div>
@@ -412,7 +412,7 @@ export default function MyTournament({
                     {b.won ? "won" : b.alive ? "still alive" : "eliminated"}
                   </span>
                 </span>
-                <span className={`font-score ${b.won ? "text-accent" : "text-ink-soft"}`}>
+                <span className={`font-score ${b.won ? "text-money" : "text-ink-soft"}`}>
                   {b.won ? formatMoney(bracketPayout(b.buyIn).winner) : "—"}
                 </span>
               </div>

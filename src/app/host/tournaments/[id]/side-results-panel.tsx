@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { cashingSpots, distributePayouts, formatMoney } from "@/lib/payouts";
+import { squadPill } from "@/lib/squadColors";
 
 interface SidePot {
   id: string;
@@ -185,13 +186,14 @@ export default function SideResultsPanel({
     <div className="space-y-8">
       {squads.length > 1 && (
         <div className="flex flex-wrap gap-2">
-          {squads.map((q) => (
+          {squads.map((q, i) => (
             <button
               key={q.id}
               type="button"
               onClick={() => setSquadId(q.id)}
+              style={squadPill(i, squadId === q.id)}
               className={`rounded-full px-3 py-1.5 text-sm ${
-                squadId === q.id ? "bg-[#B6FF2E] font-bold text-black" : "bg-white/10"
+                squadId === q.id ? "bg-accent font-bold text-black" : "bg-white/10"
               }`}
             >
               {q.label}
@@ -201,7 +203,7 @@ export default function SideResultsPanel({
             type="button"
             onClick={() => setSquadId("all")}
             className={`rounded-full px-3 py-1.5 text-sm ${
-              squadId === "all" ? "bg-[#B6FF2E] font-bold text-black" : "bg-white/10"
+              squadId === "all" ? "bg-accent font-bold text-black" : "bg-white/10"
             }`}
           >
             All squads
@@ -305,7 +307,7 @@ function HighGamePot({
         </p>
       ) : (
         <div className="overflow-x-auto rounded-2xl bg-white/5">
-          <table className="w-full text-sm">
+          <table className="zebra w-full text-sm">
             <thead>
               <tr className="text-ink-soft text-left text-xs uppercase">
                 <th className="px-4 py-2">Game</th>
@@ -339,7 +341,7 @@ function HighGamePot({
                     <td className="font-score text-ink px-4 py-2 text-right">
                       {r.score || "—"}
                     </td>
-                    <td className="font-score text-accent px-4 py-2 text-right">
+                    <td className="font-score text-money px-4 py-2 text-right">
                       {live
                         ? n > 1
                           ? `${formatMoney(split)} ea${extra ? ` +${formatMoney(extra)}` : ""}`
@@ -390,7 +392,7 @@ function HighSeriesPot({
         </p>
       ) : (
         <div className="overflow-x-auto rounded-2xl bg-white/5">
-          <table className="w-full text-sm">
+          <table className="zebra w-full text-sm">
             <thead>
               <tr className="text-ink-soft text-left text-xs uppercase">
                 <th className="px-4 py-2">#</th>
@@ -417,7 +419,7 @@ function HighSeriesPot({
                     <td className="font-score text-ink px-4 py-2 text-right">
                       {r.total || "—"}
                     </td>
-                    <td className="font-score text-accent px-4 py-2 text-right">
+                    <td className="font-score text-money px-4 py-2 text-right">
                       {inMoney ? formatMoney(payFor.get(i + 1) ?? 0) : "—"}
                     </td>
                   </tr>

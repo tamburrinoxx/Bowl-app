@@ -62,7 +62,7 @@ export default async function RyderRecap({
         &lsaquo; Back
       </Link>
 
-      <div className="mx-auto max-w-xl rounded-3xl bg-[#1f2329] p-8 ring-1 ring-white/10">
+      <div className="mx-auto max-w-xl rounded-3xl bg-canvas-alt p-8 ring-1 ring-white/10">
         <p className="text-ink-soft text-center text-[11px] uppercase tracking-[0.3em]">
           Final
         </p>

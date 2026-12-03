@@ -270,8 +270,8 @@ export default function CareerView() {
       </div>
 
       {leaveView && stats && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-[#1f2329]">
-          <div className="sticky top-0 flex items-center border-b border-white/10 bg-[#1f2329] px-4 py-3">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-canvas-alt">
+          <div className="sticky top-0 flex items-center border-b border-white/10 bg-canvas-alt px-4 py-3">
             <button onClick={() => setLeaveView(null)} className="text-accent text-sm">
               &lsaquo; Back
             </button>
@@ -308,8 +308,8 @@ export default function CareerView() {
       )}
 
       {drill && gameStats && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-[#1f2329]">
-          <div className="sticky top-0 flex items-center gap-2 border-b border-white/10 bg-[#1f2329] px-4 py-3">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-canvas-alt">
+          <div className="sticky top-0 flex items-center gap-2 border-b border-white/10 bg-canvas-alt px-4 py-3">
             <button onClick={() => setDrill(null)} className="text-accent text-sm">
               ‹ Back
             </button>
