@@ -594,11 +594,11 @@ export default function ProfilePage() {
               value={newNote}
               onChange={(e) => setNewNote(e.target.value)}
               placeholder="e.g. Slow down my approach"
-              className="glass-input flex-1 px-4 py-2.5 text-ink placeholder:text-ink-soft/60"
+              className="glass-input min-w-0 flex-1 px-4 py-2.5 text-ink placeholder:text-ink-soft/60"
             />
             <button
               type="submit"
-              className="pill-button bg-flame text-on-flame px-5 py-2.5 hover:brightness-110"
+              className="pill-button bg-flame text-on-flame shrink-0 px-5 py-2.5 hover:brightness-110"
             >
               Add
             </button>

@@ -38,16 +38,16 @@ export function NavBar({
         )}
 
         {crumbs.length > 0 ? (
-          <nav className="flex min-w-0 items-center gap-1.5 text-sm">
+          <nav className="flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden text-sm">
             {crumbs.map((c, i) => (
-              <span key={i} className="flex min-w-0 items-center gap-1.5">
+              <span key={i} className={`flex items-center gap-1.5 ${i === 0 ? "shrink-0" : "min-w-0"}`}>
                 {i > 0 && (
                   <span className="text-ink-soft/40 shrink-0 text-xs">/</span>
                 )}
                 {c.href ? (
                   <Link
                     href={c.href}
-                    className="text-ink-soft hover:text-ink shrink-0 whitespace-nowrap"
+                    className={`text-ink-soft hover:text-ink whitespace-nowrap ${i === 0 ? "shrink-0" : "truncate"}`}
                   >
                     {c.label}
                   </Link>

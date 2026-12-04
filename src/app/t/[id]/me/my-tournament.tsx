@@ -249,9 +249,11 @@ export default function MyTournament({
   if (!entryId) {
     return (
       <div className="glass-panel flex flex-wrap items-center justify-between gap-4">
-        <p className="text-ink-soft text-sm">You&apos;re not entered in this tournament.</p>
-        <Link href={`/t/${tournamentId}`} className="pill-button bg-flame text-on-flame px-5 py-2.5 text-sm">
-          Join
+        <p className="text-ink-soft text-sm">
+          You&apos;re not on the roster for this tournament yet. Teams sign up through the captain.
+        </p>
+        <Link href={`/t/${tournamentId}/signup`} className="pill-button bg-flame text-on-flame px-5 py-2.5 text-sm">
+          Team signup
         </Link>
       </div>
     );

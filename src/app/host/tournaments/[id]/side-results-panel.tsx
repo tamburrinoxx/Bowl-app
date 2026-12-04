@@ -316,10 +316,10 @@ function HighGamePot({
           <table className="zebra w-full text-sm">
             <thead>
               <tr className="text-ink-soft text-left text-xs uppercase">
-                <th className="px-4 py-2">Game</th>
-                <th className="px-4 py-2">Leader</th>
-                <th className="px-4 py-2 text-right">Score</th>
-                <th className="px-4 py-2 text-right">Pays</th>
+                <th className="px-2 py-2 sm:px-4"><span className="sm:hidden">G</span><span className="hidden sm:inline">Game</span></th>
+                <th className="px-2 py-2 sm:px-4">Leader</th>
+                <th className="px-2 py-2 sm:px-4 text-right">Score</th>
+                <th className="px-2 py-2 sm:px-4 text-right">Pays</th>
               </tr>
             </thead>
             <tbody>
@@ -337,17 +337,17 @@ function HighGamePot({
                     key={r.game}
                     className={`border-t border-white/10 ${live ? "bg-accent/10" : ""}`}
                   >
-                    <td className="text-ink-soft px-4 py-2">{r.game}</td>
-                    <td className={live ? "text-accent px-4 py-2 font-medium" : "text-ink-soft px-4 py-2"}>
+                    <td className="text-ink-soft px-2 py-2 sm:px-4">{r.game}</td>
+                    <td className={live ? "text-accent px-2 py-2 sm:px-4 font-medium" : "text-ink-soft px-2 py-2 sm:px-4"}>
                       {live ? r.leaders.join(", ") : "not bowled yet"}
                       {r.leaders.length > 1 && (
                         <span className="text-ink-soft ml-2 text-xs">tied — split</span>
                       )}
                     </td>
-                    <td className="font-score text-ink px-4 py-2 text-right">
+                    <td className="font-score text-ink px-2 py-2 sm:px-4 text-right">
                       {r.score || "—"}
                     </td>
-                    <td className="font-score text-money px-4 py-2 text-right">
+                    <td className="font-score text-money px-2 py-2 sm:px-4 text-right">
                       {live
                         ? n > 1
                           ? `${formatMoney(split)} ea${extra ? ` +${formatMoney(extra)}` : ""}`
@@ -401,10 +401,10 @@ function HighSeriesPot({
           <table className="zebra w-full text-sm">
             <thead>
               <tr className="text-ink-soft text-left text-xs uppercase">
-                <th className="px-4 py-2">#</th>
-                <th className="px-4 py-2">Entry</th>
-                <th className="px-4 py-2 text-right">Series</th>
-                <th className="px-4 py-2 text-right">Pays</th>
+                <th className="px-2 py-2 sm:px-4">#</th>
+                <th className="px-2 py-2 sm:px-4">Entry</th>
+                <th className="px-2 py-2 sm:px-4 text-right">Series</th>
+                <th className="px-2 py-2 sm:px-4 text-right">Pays</th>
               </tr>
             </thead>
             <tbody>
@@ -415,17 +415,17 @@ function HighSeriesPot({
                     key={r.entryId}
                     className={`border-t border-white/10 ${inMoney ? "bg-accent/10" : ""}`}
                   >
-                    <td className="text-ink-soft px-4 py-2">{i + 1}</td>
-                    <td className={inMoney ? "text-accent px-4 py-2 font-medium" : "text-ink px-4 py-2"}>
+                    <td className="text-ink-soft px-2 py-2 sm:px-4">{i + 1}</td>
+                    <td className={inMoney ? "text-accent px-2 py-2 sm:px-4 font-medium" : "text-ink px-2 py-2 sm:px-4"}>
                       {r.name}
                       {r.games === 0 && (
                         <span className="text-ink-soft ml-2 text-xs">no scores yet</span>
                       )}
                     </td>
-                    <td className="font-score text-ink px-4 py-2 text-right">
+                    <td className="font-score text-ink px-2 py-2 sm:px-4 text-right">
                       {r.total || "—"}
                     </td>
-                    <td className="font-score text-money px-4 py-2 text-right">
+                    <td className="font-score text-money px-2 py-2 sm:px-4 text-right">
                       {inMoney ? formatMoney(payFor.get(i + 1) ?? 0) : "—"}
                     </td>
                   </tr>

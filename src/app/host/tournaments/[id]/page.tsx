@@ -12,7 +12,6 @@ import SidePotsPanel from "./side-pots-panel";
 import TickerSwitch from "./ticker-switch";
 import EliminatorPanel from "./eliminator-panel";
 import SquadsPanel from "./squads-panel";
-import BakerPanel from "./baker-panel";
 import CollapseSection from "./collapse-section";
 import CheckInPanel from "./check-in-panel";
 import SideResultsPanel from "./side-results-panel";
@@ -288,14 +287,6 @@ export default async function HostTournamentPage({
           />
           <SidePotsPanel tournamentId={tournament.id} />
         </section>
-
-        <CollapseSection key="baker" title="Baker Games">
-          <BakerPanel
-            tournamentId={tournament.id}
-            entries={entries ?? []}
-            bakerGames={tournament.baker_games ?? 0}
-          />
-        </CollapseSection>
 
         <CollapseSection key="standings" title="Standings" id="standings">
           <div className="overflow-x-auto rounded-2xl bg-white/5">
