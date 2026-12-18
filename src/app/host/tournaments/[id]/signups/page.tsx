@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import SignupsList from "./signups-list";
+import AutoRefresh from "./auto-refresh";
 
 export const revalidate = 0;
 
@@ -42,6 +43,16 @@ export default async function HostSignupsPage({
     .eq("tournament_id", id)
     .order("created_at");
 
+  // Teams you added yourself (host page "Add entry") have no online signup;
+  // show them too so the squad counts are real.
+  const linked = new Set(((signups ?? []) as unknown as { entry_id: string | null }[]).map((s) => s.entry_id).filter(Boolean));
+  const { data: entries } = await supabase
+    .from("entries")
+    .select("id,entry_name,squad_id,locked_handicap,created_at,entry_bowlers(name,position,average,handicap)")
+    .eq("tournament_id", id)
+    .order("created_at");
+  const added = (entries ?? []).filter((e) => !linked.has(e.id));
+
   return (
     <main className="mx-auto max-w-2xl px-4 pb-16 pt-8">
       <Link href={`/host/tournaments/${id}`} className="text-sm underline opacity-60">
@@ -58,9 +69,11 @@ export default async function HostSignupsPage({
         </p>
       </header>
 
+      <AutoRefresh />
       <SignupsList
         squads={squads ?? []}
         signups={(signups ?? []) as never}
+        added={added as never}
       />
     </main>
   );
